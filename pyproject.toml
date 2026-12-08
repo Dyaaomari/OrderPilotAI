@@ -1,0 +1,9 @@
+[project]
+name = "orderpilot-ai"
+version = "0.1.0"
+description = "Adaptive order feasibility, recovery and fulfillment agent for Jordanian home-based food businesses"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

@@ -1,0 +1,21 @@
+﻿product_id,name_ar,name_en,unit_ar,price_jod,packaging_cost_jod,labor_cost_jod,prep_minutes,food_type
+P01,كنافة نابلسية خشنة,Coarse Nabulsi knafeh,صينية,12.0,0.5,1.0,45,hot
+P02,كنافة ناعمة,Fine knafeh,صينية,12.0,0.5,1.0,45,hot
+P03,معمول بالتمر,Date maamoul,علبة 1 كغ,8.0,0.4,0.8,60,ambient
+P04,معمول بالجوز,Walnut maamoul,علبة 1 كغ,11.0,0.4,0.8,60,ambient
+P05,هريسة,Hareeseh,صينية,6.0,0.3,0.5,40,ambient
+P06,قطايف بالقشطة,Ashta qatayef,دزينة,5.5,0.3,0.6,35,chilled
+P07,منسف,Mansaf,سدر (4 أشخاص),35.0,0.8,2.0,120,hot
+P08,مقلوبة زهرة بالدجاج,Cauliflower chicken maqluba,طنجرة (4 أشخاص),15.0,0.6,1.5,90,hot
+P09,مقلوبة باذنجان بالدجاج,Eggplant chicken maqluba,طنجرة (4 أشخاص),15.0,0.6,1.5,90,hot
+P10,ورق عنب,Stuffed grape leaves,كيلو,9.0,0.4,2.0,120,chilled
+P11,مسخن,Musakhan,صينية (4 أرغفة),14.0,0.6,1.2,75,hot
+P12,كبة مقلية,Fried kubbeh,دزينة,9.0,0.4,1.5,70,hot
+P13,فطائر سبانخ,Spinach fatayer,دزينة,5.0,0.3,0.8,60,ambient
+P14,مناقيش زعتر,Zaatar manakish,دزينة,4.5,0.3,0.6,45,ambient
+P15,حمص بطحينة,Hummus,علبة 1 كغ,4.0,0.3,0.4,25,chilled
+P16,متبل,Mutabbal,علبة 1 كغ,4.5,0.3,0.4,30,chilled
+P17,تبولة,Tabbouleh,علبة 1 كغ,4.0,0.3,0.6,30,chilled
+P18,لبنة مكورة بالزيت,Labneh balls in oil,مرطبان,7.5,0.5,0.3,20,chilled
+P19,كعك العيد,Eid kaak,علبة 1 كغ,7.0,0.4,0.8,60,ambient
+P20,كيكة تمر,Date cake,قالب,6.5,0.3,0.5,50,ambient

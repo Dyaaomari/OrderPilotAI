@@ -1,0 +1,9 @@
+# Python 3.12. Each member adds the packages their module needs, in their section.
+
+# shared / backend (member 2)
+pydantic>=2.7,<3
+pytest>=8
+
+# agent (member 1): langgraph, langchain-google-genai, python-dotenv ...
+# courier sandbox (member 3): fastapi, uvicorn, httpx ...
+# ui (member 4): streamlit ...

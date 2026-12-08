@@ -1,0 +1,22 @@
+# secrets
+.env
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# generated at runtime
+data/*.db
+data/*.db-journal
+outputs/*
+!outputs/.gitkeep
+
+# competition documents kept locally, not in the repo
+/Phase*.pdf
+
+# editors
+.vscode/
+.idea/
