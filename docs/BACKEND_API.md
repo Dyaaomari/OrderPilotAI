@@ -36,5 +36,13 @@ result = execute_approved_plan(conn, order_id, version, plan_hash,
 
 **عقد `courier_handler` (العضو 3/1):** دالة تستقبل `payload` (فيه `idempotency_key`, `quote`, `area`, `ready_at`, `items`...) وترسل `POST /tasks` بنفس المفتاح، وتُرجع `{"task_id": "..."}`. إذا رمت استثناءً تبقى المهمة `pending`.
 
+## تحديث المخزون من صاحب المطبخ: `db/admin.py`
+`set_on_hand(conn, ingredient_id, on_hand, note=...)`: للواجهة (العضو 4) ولتطبيق خطوة `stock_update` في حالات الاختبار. يُسجَّل في السجل، ولا يقبل كمية أقل من المحجوز.
+
+## حالات الاختبار: `data/cases/`
+300 حالة (200 تطوير + 100 للتقييم النهائي) مع النتيجة المتوقعة لكل حالة. طريقة إعادة تشغيلها في [data/cases/README.md](../data/cases/README.md).
+**للعضو 3:** الـsandbox يحتاج أن يقبل عروضاً معدّة مسبقاً لكل منطقة (`courier_quotes`)، وحدثَي `quote_expires` و`courier_unavailable`.
+**للعضو 1:** الوكيل يحتاج أن يقبل وقتاً مجمَّداً (`now`) أثناء التقييم.
+
 ## السجل: `db/audit.py`
 `list_events(conn, order_id)`: كل ما حدث للطلب، الأحدث أولاً (للعرض في الواجهة). الجدول لا يقبل تعديلاً ولا حذفاً.

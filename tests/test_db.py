@@ -156,3 +156,15 @@ def test_all_products_have_positive_contribution_before_delivery(conn):
 
 def test_areas_include_proposal_scenario():
     assert "zarqa" in AREAS
+
+
+def test_owner_stock_update_is_audited_and_guarded(conn):
+    from db.admin import set_on_hand
+    set_on_hand(conn, "I05", 500, note="cheese running out")
+    assert conn.execute("SELECT on_hand FROM stock WHERE ingredient_id='I05'").fetchone()[0] == 500
+    assert list_events(conn)[0]["action"] == "stock_updated"
+    conn.execute("UPDATE stock SET reserved = 400 WHERE ingredient_id = 'I05'")
+    with pytest.raises(ValueError):
+        set_on_hand(conn, "I05", 300)  # below what is already reserved
+    with pytest.raises(KeyError):
+        set_on_hand(conn, "I99", 1)

@@ -129,7 +129,9 @@ class Plan(BaseModel):
     slot: SlotOption
     quote: Quote | None = None       # None for pickup
     delivery_paid_by: Literal["customer", "merchant"] = "customer"
-    price_jod: float                 # total charged to the customer
+    # Total charged to the customer (agreed 10 Dec): items + delivery fee when the
+    # customer pays delivery. Revenue for contribution is in cost.revenue.
+    price_jod: float
     cost: CostBreakdown
     delivery_window: tuple[datetime, datetime] | None = None
     explanation_ar: str = ""
