@@ -3,6 +3,7 @@
 # shared / backend (member 2)
 pydantic>=2.7,<3
 pytest>=8
+fpdf2>=2.8,<3
 
 # agent (member 1): langgraph, langchain-google-genai, python-dotenv ...
 # courier sandbox (member 3): fastapi, uvicorn, httpx ...
