@@ -28,6 +28,7 @@ from contracts.models import (
 )
 from db import repository as repo
 from logic.pricing import calculate_cost
+from logic.ranking import rank_quotes
 
 # Temporary configurable minimum kitchen profit margin (20%).
 DEFAULT_MIN_MARGIN: float = 0.20
@@ -358,9 +359,12 @@ def validate_delivery(
                     quote_violations.extend(q_reasons)
 
     if feasible_candidates and not base_violations:
-        # Phase One ranking policy: lowest delivery fee, then earliest ETA (deterministic tie-break).
-        feasible_candidates.sort(key=lambda item: (item[0].fee_jod, _naive(item[0].eta), item[0].quote_id))
-        best_quote, best_slot, best_cost = feasible_candidates[0]
+        # Phase One ranking policy via logic.ranking.rank_quotes:
+        # lowest delivery fee, earliest ETA, then quote_id tie-breaker.
+        ranked_quotes = rank_quotes([item[0] for item in feasible_candidates])
+        best_quote = ranked_quotes[0]
+        by_quote_obj = {id(q): (q, slot, cost) for q, slot, cost in feasible_candidates}
+        best_quote, best_slot, best_cost = by_quote_obj[id(best_quote)]
         customer_fee = best_quote.fee_jod if delivery_paid_by == "customer" else 0.0
         return {
             "validation": ValidationResult(
