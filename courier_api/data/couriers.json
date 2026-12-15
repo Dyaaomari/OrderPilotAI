@@ -1,0 +1,72 @@
+
+{
+  "Courier A": {
+    "base_fee_jod": 0.6,
+    "per_km_jod": 0.055,
+    "speed_kmh": 28,
+    "covers": [
+      "amman_jubeiha",
+      "amman_khalda",
+      "amman_sweifieh",
+      "amman_downtown",
+      "amman_marka",
+      "russeifa",
+      "salt",
+      "zarqa",
+      "madaba",
+      "irbid"
+    ],
+    "food_suitable": true,
+    "expiry_minutes": 45,
+    "food_types": ["hot", "chilled", "ambient"]
+  },
+  "Courier B": {
+    "base_fee_jod": 0.8,
+    "per_km_jod": 0.04,
+    "speed_kmh": 35,
+    "covers": [
+      "amman_jubeiha",
+      "amman_khalda",
+      "amman_sweifieh",
+      "amman_downtown",
+      "amman_marka",
+      "zarqa",
+      "madaba",
+      "irbid"
+    ],
+    "food_suitable": true,
+    "expiry_minutes": 30,
+    "food_types": ["hot", "ambient"]
+  },
+  "Courier C": {
+    "base_fee_jod": 0.45,
+    "per_km_jod": 0.07,
+    "speed_kmh": 22,
+    "covers": [
+      "amman_downtown",
+      "amman_marka",
+      "russeifa",
+      "zarqa",
+      "salt"
+    ],
+    "food_suitable": true,
+    "expiry_minutes": 20,
+    "food_types": ["hot", "chilled", "ambient"]
+  },
+  "Courier D": {
+    "base_fee_jod": 1.0,
+    "per_km_jod": 0.03,
+    "speed_kmh": 40,
+    "covers": [
+      "amman_jubeiha",
+      "amman_khalda",
+      "amman_sweifieh",
+      "amman_downtown",
+      "madaba",
+      "irbid"
+    ],
+    "food_suitable": false,
+    "expiry_minutes": 60,
+    "food_types": []
+  }
+}

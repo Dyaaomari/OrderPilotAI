@@ -1,4 +1,4 @@
-﻿"""Deterministic pricing calculations for OrderPilot AI."""
+"""Deterministic pricing calculations for OrderPilot AI."""
 
 import sqlite3
 
@@ -11,11 +11,20 @@ def calculate_cost(
     items: list[OrderItem],
     quote: Quote | None = None,
     delivery_paid_by: str = "customer",
+    *,
+    delivery_fee_jod: float | None = None,
 ) -> CostBreakdown:
-    """Calculate the kitchen contribution and margin for an order."""
+    """Calculate the kitchen contribution and margin for an order.
+
+    The delivery fee comes from `quote`, or from `delivery_fee_jod` when no
+    quote object is at hand. It reduces contribution only when the merchant
+    pays it. `margin` is a fraction (0..1), as defined in contracts.models.
+    """
 
     if delivery_paid_by not in ("customer", "merchant"):
         raise ValueError("delivery_paid_by must be 'customer' or 'merchant'")
+    if quote is not None and delivery_fee_jod is not None and money(delivery_fee_jod) != money(quote.fee_jod):
+        raise ValueError("delivery_fee_jod does not match quote.fee_jod")
 
     inputs = order_cost_inputs(conn, items)
 
@@ -24,9 +33,8 @@ def calculate_cost(
     packaging = money(inputs["packaging"])
     labor = money(inputs["labor"])
 
-    delivery_merchant_paid = 0.0
-    if quote is not None and delivery_paid_by == "merchant":
-        delivery_merchant_paid = money(quote.fee_jod)
+    fee = quote.fee_jod if quote is not None else (delivery_fee_jod or 0.0)
+    delivery_merchant_paid = money(fee) if delivery_paid_by == "merchant" else 0.0
 
     contribution = money(
         revenue

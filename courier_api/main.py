@@ -613,6 +613,10 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                     application.state.store = CourierSandboxStore(db_path=application.state.db_path)
         return application.state.store
 
+    @application.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok", "service": "courier-sandbox"}
+
     @application.get("/quotes", response_model=list[Quote])
     def get_quotes(
         area: str = Query(..., description="Delivery area key from contracts.constants.AREAS"),
@@ -735,7 +739,13 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 store.set_frozen_now(_parse_naive_iso(req.now, "now"))
             serialized = [q.model_dump(mode="json") for q in req.quotes]
             store.set_scripted_quotes(req.area, serialized)
-            return {"ok": True, "event": "courier_quotes", "area": req.area, "count": len(serialized)}
+            return {
+                "ok": True,
+                "event": "courier_quotes",
+                "area": req.area,
+                "count": len(serialized),
+                "quotes_loaded": len(serialized),
+            }
 
         if event_name == "quote_expires":
             if not req.courier and not req.quote_id:
