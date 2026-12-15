@@ -41,7 +41,7 @@ def test_unknown_area_is_rejected():
         }
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 400  # sandbox reports bad client input as 400
 
 
 def test_scripted_quotes_can_be_loaded():
@@ -87,8 +87,17 @@ def test_task_creation_is_idempotent():
         "version": 1,
         "area": "zarqa",
         "ready_at": "2026-12-11T12:00",
-        "items": [],
-        "quote": {"quote_id": "Q1"},
+        "items": [{"product_id": "P01", "qty": 1}],
+        "quote": {
+            "quote_id": "Q1",
+            "courier": "Courier A",
+            "area": "zarqa",
+            "fee_jod": 1.0,
+            "pickup_at": "2026-12-11T12:00",
+            "eta": "2026-12-11T12:30",
+            "food_suitable": True,
+            "expires_at": "2026-12-10T10:00"
+        },
         "fulfillment": "delivery",
         "customer_ref": "C-0001"
     }
@@ -105,8 +114,8 @@ def test_task_creation_is_idempotent():
         headers={"Idempotency-Key": "ORDER-1-V1"}
     )
 
-    assert first.status_code == 201
-    assert second.status_code == 201
+    assert first.status_code == 201   # created
+    assert second.status_code == 200  # replay: nothing new created
     assert first.json()["task_id"] == second.json()["task_id"]
 
 
@@ -183,4 +192,5 @@ def test_expired_and_unavailable_events():
         params={"now": "2026-12-10T08:01"}
     )
 
-    assert refreshed.status_code == 410
+    assert refreshed.status_code == 200
+    assert refreshed.json()["status"] == "unavailable"

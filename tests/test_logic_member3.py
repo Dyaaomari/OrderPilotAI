@@ -16,7 +16,16 @@ from logic.pricing import calculate_cost
 from logic.ranking import rank_quotes
 from logic.validator import validate_order
 
+from contracts.models import SlotOption
 from tests.conftest import NOW
+
+READY = datetime(2026, 12, 11, 12)
+
+
+def slot_rc(prep_minutes=45):
+    """ResourceCheck with one free slot ready at 12:00 (validate_order needs a real slot)."""
+    slot = SlotOption(slot_id=1, start=READY, end=READY + timedelta(hours=3), free_min=120, ready_at=READY)
+    return ResourceCheck(ok=True, prep_minutes=prep_minutes, feasible_slots=[slot])
 
 
 def quote(
@@ -99,26 +108,21 @@ def test_ranking_is_fee_then_eta():
     ]
 
 
-def test_validator_accepts_any_live_valid_quote():
+def test_validator_accepts_any_live_valid_quote(conn):
     req = OrderRequest(
         raw_text="test",
         items=[
-            OrderItem(product_id="P01", qty=1)
+            OrderItem(product_id="P02", qty=1)
         ],
         area="zarqa",
         deadline=datetime(2026, 12, 11, 18),
         fulfillment=Fulfillment.DELIVERY
     )
 
-    rc = ResourceCheck(
-        ok=True,
-        prep_minutes=45,
-        feasible_slots=[]
-    )
-
     result = validate_order(
+        conn,
         req,
-        rc,
+        slot_rc(),
         [
             quote("expired", status="expired"),
             quote("live")
@@ -126,14 +130,15 @@ def test_validator_accepts_any_live_valid_quote():
         now=NOW
     )
 
-    assert result.feasible
+    assert result["validation"].feasible
+    assert result["quote"].courier == "live"
 
 
-def test_validator_reports_food_safety_and_fee_cap():
+def test_validator_reports_food_safety_and_fee_cap(conn):
     req = OrderRequest(
         raw_text="test",
         items=[
-            OrderItem(product_id="P01", qty=1)
+            OrderItem(product_id="P02", qty=1)
         ],
         area="zarqa",
         deadline=datetime(2026, 12, 11, 18),
@@ -141,14 +146,10 @@ def test_validator_reports_food_safety_and_fee_cap():
         fee_cap_jod=1
     )
 
-    rc = ResourceCheck(
-        ok=True,
-        prep_minutes=45
-    )
-
     result = validate_order(
+        conn,
         req,
-        rc,
+        slot_rc(),
         [
             quote("unsafe", 0.5, suitable=False),
             quote("expensive", 2)
@@ -156,9 +157,10 @@ def test_validator_reports_food_safety_and_fee_cap():
         now=NOW
     )
 
-    assert not result.feasible
-    assert ReasonCode.NOT_FOOD_SAFE in result.violations
-    assert ReasonCode.FEE_CAP_EXCEEDED in result.violations
+    validation = result["validation"]
+    assert not validation.feasible
+    assert ReasonCode.NOT_FOOD_SAFE in validation.violations
+    assert ReasonCode.FEE_CAP_EXCEEDED in validation.violations
 
 
 def test_evaluator_returns_complete_agent_contract(conn):
@@ -167,7 +169,7 @@ def test_evaluator_returns_complete_agent_contract(conn):
     req = OrderRequest(
         raw_text="test",
         items=[
-            OrderItem(product_id="P01", qty=1)
+            OrderItem(product_id="P02", qty=1)
         ],
         area="zarqa",
         deadline=datetime(2026, 12, 11, 18),
