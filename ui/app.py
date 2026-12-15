@@ -30,7 +30,7 @@ from contracts.models import ApprovalDecision  # noqa: E402
 from db.audit import list_events  # noqa: E402
 from db.connection import db_path  # noqa: E402
 
-load_dotenv(ROOT / ".env", override=False)
+load_dotenv(ROOT / ".env", override=True)  # a key saved after the first run must win over the empty one
 
 st.set_page_config(page_title="OrderPilot AI", layout="wide")
 
