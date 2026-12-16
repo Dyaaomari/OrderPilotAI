@@ -125,7 +125,8 @@ def validate_resources(
             if deadline is not None and ready_at > deadline:
                 continue
             fitting_slots.append(slot)
-        fitting_slots.sort(key=lambda s: (_naive(s.ready_at), s.slot_id))
+        # closest to the deadline first; earliest first when there is no deadline
+        fitting_slots.sort(key=lambda s: (_naive(s.ready_at), s.slot_id), reverse=deadline is not None)
 
     if not fitting_slots:
         violations.append(ReasonCode.NO_SLOT)
@@ -308,6 +309,7 @@ def validate_delivery(
                 order_request.items,
                 ready_by=_naive(order_request.deadline),
                 now=effective_now,
+                area=order_request.area,
             )
         )
         fitting_slots, resource_violations = validate_resources(rc, order_request, effective_now)

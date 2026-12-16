@@ -102,9 +102,9 @@ Decide which **read-only** verification tools to call next based on what informa
 
 ## Tool Selection Policy
 1. If `order_id` already exists and you do not yet have its latest plan / active reservations, call `get_order_context`.
-2. If you do not yet have a `ResourceCheck` for the current `items` and `deadline`, call `check_resources` using the exact `items` and `deadline`.
+2. If you do not yet have a `ResourceCheck` for the current `items` and `deadline`, call `check_resources` using the exact `items` and `deadline` (and `area` for delivery).
 3. If `fulfillment == "pickup"`, **DO NOT** call `fetch_courier_quotes` (skip delivery lookup completely).
-4. If `fulfillment == "delivery"` and you have an `area` and at least one feasible kitchen slot (or need to evaluate delivery feasibility) and do not yet have fresh quotes for this attempt, call `fetch_courier_quotes` using `area` and the earliest feasible slot's `ready_at`.
+4. If `fulfillment == "delivery"` and you have an `area` and at least one feasible kitchen slot (or need to evaluate delivery feasibility) and do not yet have fresh quotes for this attempt, call `fetch_courier_quotes` using `area` and the first feasible slot's `ready_at`.
 5. Once all required observations are collected (or stock/slots already make the current request infeasible and no courier lookup is needed), stop calling tools and summarize your readiness for deterministic validation.
 
 ## Hard Safety Boundaries
@@ -174,7 +174,7 @@ def dump_state_summary_for_planner(state: dict[str, Any]) -> str:
         "has_resource_check": state.get("resource_check") is not None,
         "resource_check_ok": (state.get("resource_check") or {}).get("ok"),
         "feasible_slot_count": len((state.get("resource_check") or {}).get("feasible_slots", [])),
-        "earliest_ready_at": (
+        "planned_ready_at": (
             (state.get("resource_check") or {}).get("feasible_slots", [{}])[0].get("ready_at")
             if (state.get("resource_check") or {}).get("feasible_slots")
             else None

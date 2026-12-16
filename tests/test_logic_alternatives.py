@@ -170,7 +170,7 @@ def test_other_slot_filters_past_under_capacity_and_past_deadline_slots(conn):
         now=NOW,
     )
     slot_alts = [a for a in alts if a.kind == "other_slot"]
-    assert [a.changes["slot_id"] for a in slot_alts] == [4, 5]
+    assert [a.changes["slot_id"] for a in slot_alts] == [5, 4]  # closest to the deadline first
     assert all(a.requires_customer_acceptance is True for a in slot_alts)
 
 

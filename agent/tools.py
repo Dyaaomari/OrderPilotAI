@@ -41,8 +41,9 @@ class ResourceCheckInput(BaseModel):
     items: list[OrderItem] = Field(description="List of items with product_id and qty > 0.")
     ready_by: str | None = Field(
         default=None,
-        description="Naive local ISO datetime 'YYYY-MM-DDTHH:MM' by which food must be ready.",
+        description="The customer's deadline as naive local ISO datetime 'YYYY-MM-DDTHH:MM'.",
     )
+    area: str | None = Field(default=None, description="Delivery area key; omit for pickup.")
     limit: int = Field(default=10, ge=1, le=50)
 
 
@@ -93,6 +94,7 @@ def check_resources_tool(
     items: list[OrderItem],
     ready_by: str | None = None,
     limit: int = 10,
+    area: str | None = None,
     *,
     config: RunnableConfig,
 ) -> dict[str, Any]:
@@ -115,6 +117,7 @@ def check_resources_tool(
             ready_by=ready_by_dt,
             now=now,
             limit=limit,
+            area=area,
         )
         return result.model_dump(mode="json")
     except Exception as exc:

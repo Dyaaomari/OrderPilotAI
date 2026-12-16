@@ -22,8 +22,8 @@ def pdf_to_tmp(tmp_path, monkeypatch):
     monkeypatch.setattr(pdf_module, "OUTPUT_DIR", tmp_path / "outputs")
 
 
-def _courier() -> HttpCourierClient:
-    quote = _make_quote_dict("Q-A", "Courier A", 1.8)
+def _courier(expires_at: str = "2026-12-11T18:00:00") -> HttpCourierClient:
+    quote = _make_quote_dict("Q-A", "Courier A", 1.8, expires_at=expires_at)
 
     def transport(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/quotes":
@@ -35,10 +35,10 @@ def _courier() -> HttpCourierClient:
     return HttpCourierClient(base_url="http://courier.test", transport=httpx.MockTransport(transport))
 
 
-def _agent(conn, path) -> OrderPilotAgent:
+def _agent(conn, path, courier: HttpCourierClient | None = None) -> OrderPilotAgent:
     return OrderPilotAgent(
         conn=conn,
-        courier_client=_courier(),
+        courier_client=courier or _courier(),
         logic=_stub_logic_evaluator,
         llm=_knafeh_delivery_llm(),
         checkpointer=sqlite_checkpointer(path),
@@ -68,10 +68,11 @@ def test_pending_approval_survives_restart_and_commits(conn, tmp_path):
 
 
 def test_late_approval_with_expired_quote_does_not_commit(conn, tmp_path):
-    agent = _agent(conn, tmp_path / "checkpoints.db")
+    courier = _courier(expires_at="2026-12-10T09:00:00")
+    agent = _agent(conn, tmp_path / "checkpoints.db", courier)
     turn = agent.start_order("كنافة للزرقا", thread_id="t2", now=NOW)
 
-    agent.resume_owner_decision("t2", _approve(turn), now=NOW + timedelta(days=1))
+    agent.resume_owner_decision("t2", _approve(turn), now=NOW + timedelta(hours=2))
 
     assert conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0] == 0
 
