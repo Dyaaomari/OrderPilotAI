@@ -215,7 +215,7 @@ def _suggest_other_slots(
         seen_ids.add(slot.slot_id)
         valid_slots.append(slot)
 
-    valid_slots.sort(key=lambda s: (_naive(s.ready_at), s.slot_id))
+    valid_slots.sort(key=lambda s: (_naive(s.ready_at), s.slot_id), reverse=deadline is not None)
     if not valid_slots:
         return []
 
@@ -422,6 +422,7 @@ def _suggest_reduce_qty(
                 reduced_items,
                 ready_by=_naive(order_request.deadline),
                 now=now,
+                area=order_request.area if order_request.fulfillment == Fulfillment.DELIVERY else None,
             )
             fitting_slots, res_violations = validate_resources(reduced_rc, reduced_req, now)
             if res_violations or not fitting_slots:
@@ -517,6 +518,7 @@ def generate_alternatives(
             order_request.items,
             ready_by=_naive(order_request.deadline),
             now=effective_now,
+            area=order_request.area if order_request.fulfillment == Fulfillment.DELIVERY else None,
         )
     )
     fitting_slots, resource_violations = validate_resources(rc, order_request, effective_now)

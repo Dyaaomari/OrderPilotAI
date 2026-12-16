@@ -702,23 +702,26 @@ def validate_and_propose_node(state: AgentState, config: RunnableConfig) -> dict
 
     req = OrderRequest.model_validate(req_dict)
 
-    # Guarantee fresh ResourceCheck if planner stopped before calling check_resources
-    rc_dict = state.get("resource_check")
-    if rc_dict is None:
-        rc = repo.check_resources(deps.conn, req.items, ready_by=req.deadline, now=now)
-        rc_dict = rc.model_dump(mode="json")
-    else:
-        rc = ResourceCheck.model_validate(rc_dict)
+    # Kitchen timing is decided here, not by the planner's tool arguments.
+    area = req.area if req.fulfillment == Fulfillment.DELIVERY else None
+    rc = repo.check_resources(deps.conn, req.items, ready_by=req.deadline, now=now, area=area)
+    rc_dict = rc.model_dump(mode="json")
 
-    # Guarantee fresh courier quotes for delivery only if planner did not already attempt them in this cycle
+    # Fetch quotes if the planner did not, or asked for a different pickup time
     quotes_raw = list(state.get("quotes") or [])
     if (
         req.fulfillment == Fulfillment.DELIVERY
         and req.area
         and rc.feasible_slots
-        and not quotes_raw
         and deps.courier_client is not None
-        and not _quotes_attempted_in_current_cycle(state.get("agent_steps"))
+        and (
+            any(
+                Quote.model_validate(q).pickup_at != rc.feasible_slots[0].ready_at
+                for q in quotes_raw
+            )
+            if quotes_raw
+            else not _quotes_attempted_in_current_cycle(state.get("agent_steps"))
+        )
     ):
         try:
             fetched = deps.courier_client.get_quotes(

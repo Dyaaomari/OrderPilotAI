@@ -1,5 +1,5 @@
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -102,7 +102,7 @@ def test_knafeh_scenario_from_proposal_is_feasible(conn):
     assert check.prep_minutes == 90
     assert check.shortages == []
     assert all(s.ready_at <= datetime(2026, 12, 11, 18, 0) for s in check.feasible_slots)
-    assert check.feasible_slots == sorted(check.feasible_slots, key=lambda s: s.start)
+    assert check.feasible_slots == sorted(check.feasible_slots, key=lambda s: s.start, reverse=True)
 
 
 def test_two_mansaf_hit_jameed_shortage(conn):
@@ -168,3 +168,14 @@ def test_owner_stock_update_is_audited_and_guarded(conn):
         set_on_hand(conn, "I05", 300)  # below what is already reserved
     with pytest.raises(KeyError):
         set_on_hand(conn, "I99", 1)
+
+
+def test_food_is_made_just_in_time(conn):
+    """Pickup: ready at the requested time. Delivery: ready one transit allowance earlier."""
+    items = [OrderItem(product_id="P01", qty=1)]
+    deadline = datetime(2026, 12, 11, 16, 0)
+    pickup = repo.check_resources(conn, items, ready_by=deadline, now=NOW)
+    delivery = repo.check_resources(conn, items, ready_by=deadline, now=NOW, area="zarqa")
+    assert pickup.feasible_slots[0].ready_at <= deadline
+    assert delivery.feasible_slots[0].ready_at <= deadline - timedelta(minutes=repo.transit_allowance_min("zarqa"))
+    assert {s.ready_at.date() for s in pickup.feasible_slots + delivery.feasible_slots} == {deadline.date()}

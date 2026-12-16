@@ -99,7 +99,8 @@ class CaseRun:
     # ------------------------------------------------------------ the decision core (same calls as the agent)
     def propose(self) -> None:
         req = self.req
-        rc = check_resources(self.conn, req.items, ready_by=req.deadline, now=self.now)
+        area = req.area if req.fulfillment == Fulfillment.DELIVERY else None
+        rc = check_resources(self.conn, req.items, ready_by=req.deadline, now=self.now, area=area)
         quotes = []
         if req.fulfillment == Fulfillment.DELIVERY and req.area and rc.feasible_slots:
             quotes = self.store.issue_quotes(area=req.area, ready_at=rc.feasible_slots[0].ready_at, food=True,

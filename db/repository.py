@@ -14,7 +14,7 @@ import sqlite3
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-from contracts.constants import ReasonCode
+from contracts.constants import AREAS, ReasonCode
 from contracts.models import OrderItem, ResourceCheck, Shortage, SlotOption, money
 
 
@@ -126,8 +126,12 @@ def prep_minutes(conn: sqlite3.Connection, items: list[OrderItem]) -> int:
 
 
 def find_slots(conn: sqlite3.Connection, minutes: int, ready_by: datetime | None = None,
-               now: datetime | None = None, limit: int = 10) -> list[SlotOption]:
-    """Slots where `minutes` of work fits and finishes by `ready_by`. Earliest first.
+               now: datetime | None = None, limit: int = 10, same_day: bool = False) -> list[SlotOption]:
+    """Slots where `minutes` of work fits and finishes by `ready_by`.
+
+    With `ready_by`, the food is prepared just in time: each slot is scheduled as
+    late as it allows, latest first (`same_day` keeps to the day of `ready_by`).
+    Without it, earliest first.
 
     The kitchen works a slot sequentially: work starts after minutes already
     committed (used_min), and never before `now`. The whole order is prepared
@@ -136,13 +140,18 @@ def find_slots(conn: sqlite3.Connection, minutes: int, ready_by: datetime | None
     now = now or datetime.now()
     date_to = ready_by.date().isoformat() if ready_by else None
     options = []
-    for slot in list_slots(conn, now.date().isoformat(), date_to):
+    date_from = max(now.date(), ready_by.date()) if ready_by and same_day else now.date()
+    slots = list_slots(conn, date_from.isoformat(), date_to)
+    for slot in reversed(slots) if ready_by else slots:
         start = datetime.fromisoformat(f"{slot['slot_date']}T{slot['start_time']}")
         end = datetime.fromisoformat(f"{slot['slot_date']}T{slot['end_time']}")
         begin = max(start + timedelta(minutes=slot["used_min"]), now)
         ready_at = begin + timedelta(minutes=minutes)
-        if ready_at > end or (ready_by and ready_at > ready_by):
+        latest = min(end, ready_by) if ready_by else end
+        if ready_at > latest:
             continue
+        if ready_by:
+            ready_at = latest
         options.append(SlotOption(slot_id=slot["slot_id"], start=start, end=end,
                                   free_min=slot["free_min"], ready_at=ready_at))
         if len(options) >= limit:
@@ -150,15 +159,21 @@ def find_slots(conn: sqlite3.Connection, minutes: int, ready_by: datetime | None
     return options
 
 
+def transit_allowance_min(area: str) -> int:
+    """Planning estimate of courier travel plus margin, from the area's distance."""
+    return min(100, round(20 + 2.1 * AREAS[area]["distance_km"]))
+
+
 # ------------------------------------------------------- the resource tool
 
 def check_resources(conn: sqlite3.Connection, items: list[OrderItem], ready_by: datetime | None = None,
-                    now: datetime | None = None, limit: int = 10) -> ResourceCheck:
+                    now: datetime | None = None, limit: int = 10,
+                    area: str | None = None) -> ResourceCheck:
     """Resource check tool: ingredients from recipes vs available stock, and kitchen slots.
 
-    `ready_by` is when the food must be READY (for delivery, the logic layer
-    subtracts courier travel time from the customer's deadline; for pickup it
-    is the deadline itself).
+    `ready_by` is the customer's deadline. For delivery pass `area` so the food
+    is ready early enough for the courier; if the kitchen cannot make that,
+    any time up to the deadline is accepted and the quotes decide.
     """
     reasons: list[ReasonCode] = []
     unknown = [i.product_id for i in items if get_product(conn, i.product_id) is None]
@@ -170,7 +185,17 @@ def check_resources(conn: sqlite3.Connection, items: list[OrderItem], ready_by: 
         reasons.append(ReasonCode.STOCK_SHORTAGE)
 
     minutes = prep_minutes(conn, items)
-    slots = find_slots(conn, minutes, ready_by=ready_by, now=now, limit=limit)
+    # Preference order: same day and early enough for the courier, same day, any earlier day.
+    attempts: list[tuple[datetime | None, bool]] = [(ready_by, True), (ready_by, False)]
+    if ready_by and area in AREAS:
+        attempts.insert(0, (ready_by - timedelta(minutes=transit_allowance_min(area)), True))
+    for latest, same_day in attempts:
+        found = find_slots(conn, minutes, ready_by=latest, now=now, limit=1000, same_day=same_day)
+        slots = [s for s in found if s.free_min >= minutes]
+        if slots:
+            break
+    # Nothing has the capacity: report the time-feasible slots and let the validator reject them.
+    slots = (slots or found)[:limit]
     if not slots:
         reasons.append(ReasonCode.NO_SLOT)
 
