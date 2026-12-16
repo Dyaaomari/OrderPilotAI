@@ -27,6 +27,7 @@ from dotenv import load_dotenv  # noqa: E402
 
 from contracts.constants import AREAS, Decision  # noqa: E402
 from contracts.models import ApprovalDecision  # noqa: E402
+from db import repository as repo  # noqa: E402
 from db.audit import list_events  # noqa: E402
 from db.connection import checkpoint_path, db_path  # noqa: E402
 from ui.examples import EXAMPLES, ZARQA_SCENARIO  # noqa: E402
@@ -130,6 +131,25 @@ def product_names() -> dict[str, str]:
 
 def reason_badges(codes: list) -> str:
     return " ".join(f":orange-badge[{str(c).replace('_', ' ').capitalize()}]" for c in codes)
+
+
+UNITS_EN = {"صينية": "tray", "كيلو": "kg", "علبة 1 كغ": "1 kg box", "دزينة": "dozen",
+            "سدر (4 أشخاص)": "platter (serves 4)", "طنجرة (4 أشخاص)": "pot (serves 4)",
+            "صينية (4 أرغفة)": "tray (4 loaves)", "مرطبان": "jar", "قالب": "cake"}
+
+
+def render_menu() -> None:
+    """The products the agent can take orders for, read from the database."""
+    products = repo.list_products(get_conn())
+    with st.expander(f"الأصناف المتوفرة · Available items ({len(products)})"):
+        st.caption("The agent only takes orders for these items. "
+                   "الوكيل بيستقبل طلبات هاي الأصناف فقط.")
+        st.dataframe(
+            [{"الصنف": p["name_ar"], "Item": p["name_en"],
+              "الوحدة": p["unit_ar"], "Unit": UNITS_EN.get(p["unit_ar"], ""),
+              "السعر · Price (JOD)": f"{p['price_jod']:.2f}"} for p in products],
+            hide_index=True, width="stretch",
+        )
 
 
 def render_steps(steps: list[dict]) -> None:
@@ -341,6 +361,7 @@ progress(res)
 
 if res is None:
     st.subheader("New customer request")
+    render_menu()
     choice = st.pills("Try an example", list(EXAMPLES)) or ""
     default = EXAMPLES.get(choice, "")
     text = st.text_area("Customer message (Jordanian Arabic or English)", value=default, height=130,

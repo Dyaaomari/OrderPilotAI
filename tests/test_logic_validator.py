@@ -348,10 +348,10 @@ def test_late_arrival_and_exact_deadline_boundary(conn):
 # ------------------------------------------------------------ profit margin checks (20% & boundary)
 
 def test_margin_below_20_percent_fails_with_low_margin(conn):
-    # P01 (Coarse Nabulsi knafeh) has 18.3% margin (< 20%)
+    conn.execute("UPDATE products SET price_jod = 8.0 WHERE product_id = 'P01'")  # margin 17.7%, below 20%
     req_p01 = _pickup_req(items=[OrderItem(product_id="P01", qty=1)])
     cost_p01 = calculate_cost(conn, req_p01.items)
-    assert cost_p01.margin == pytest.approx(0.183, abs=0.001)
+    assert cost_p01.margin == pytest.approx(0.177, abs=0.001)
 
     out = validate_order(conn, req_p01, now=NOW)
     assert out["validation"].feasible is False
@@ -363,7 +363,7 @@ def test_margin_below_20_percent_fails_with_low_margin(conn):
     out_relaxed = relaxed.evaluate(conn=conn, order_request=req_p01, now=NOW)
     assert out_relaxed["validation"].feasible is True
 
-    # Merchant-paid delivery pushing P02 (23.3%) below 20% also triggers LOW_MARGIN
+    # Merchant-paid delivery pushing P02 (27.2%) below 20% also triggers LOW_MARGIN
     merchant_validator = OrderValidator(min_margin=0.20, delivery_paid_by="merchant")
     out_merchant = merchant_validator.evaluate(
         conn=conn,
@@ -376,10 +376,10 @@ def test_margin_below_20_percent_fails_with_low_margin(conn):
 
 
 def test_margin_boundary_at_exactly_20_percent_passes(conn):
-    # Adjust P02 (price 12.0, ingredients 7.70) packaging+labor to 1.90 -> contribution 2.40 -> margin 2.40/12.0 = 0.200
+    # Adjust P02 (price 8.5) packaging+labor so that contribution = 1.70 -> margin 0.200
     base_ing = repo.order_cost_inputs(conn, [OrderItem(product_id="P02", qty=1)])["ingredients"]
-    # Target contribution = 20% of 12.0 = 2.40 -> packaging + labor = 12.0 - base_ing - 2.40
-    target_non_ing = round(12.0 - base_ing - 2.40, 3)
+    # Target contribution = 20% of 8.5 = 1.70
+    target_non_ing = round(8.5 - base_ing - 1.70, 3)
     conn.execute(
         "UPDATE products SET packaging_cost_jod = ?, labor_cost_jod = 0.0 WHERE product_id = 'P02'",
         (target_non_ing,),
@@ -439,7 +439,7 @@ def test_order_validator_integrates_directly_with_member_1_agent(conn):
         assert r1["interrupted"] is True
         assert r1["interrupt"]["gate"] == "owner_approval"
         assert r1["proposed_plan"]["quote"]["courier"] == "Courier A"
-        assert r1["proposed_plan"]["price_jod"] == pytest.approx(13.8)
+        assert r1["proposed_plan"]["price_jod"] == pytest.approx(10.3)
 
         r2 = agent.resume_owner_decision(
             "t-val-int",
@@ -489,6 +489,7 @@ def test_customer_and_merchant_paid_delivery_margin_and_price(conn):
     assert out_merchant["price_jod"] == base_p03.revenue
 
     # Merchant-paid on low-margin P01 with NO_COVERAGE still reports LOW_MARGIN alongside NO_COVERAGE
+    conn.execute("UPDATE products SET price_jod = 8.0 WHERE product_id = 'P01'")  # margin 17.7%, below 20%
     req_p01 = _delivery_req(items=[OrderItem(product_id="P01", qty=1)])
     out_p01_nocov = validate_order(
         conn, req_p01, quotes=[], delivery_paid_by="merchant", min_margin=0.20, now=NOW

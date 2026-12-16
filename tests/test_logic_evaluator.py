@@ -272,7 +272,7 @@ def test_infeasible_order_with_no_safe_alternatives_returns_empty_list(conn):
 
 
 def test_low_margin_triggers_escalation_alternative_and_preserves_cost(conn):
-    # P01 (Coarse Nabulsi knafeh) has 18.3% base margin, below DEFAULT_MIN_MARGIN (20%).
+    conn.execute("UPDATE products SET price_jod = 8.0 WHERE product_id = 'P01'")  # margin 17.7%, below 20%
     req = _delivery_req(product_id="P01", qty=1, fee_cap_jod=2.5)
     rc = repo.check_resources(conn, req.items, ready_by=req.deadline, now=NOW)
     quotes = [_make_quote("Q-A", "Courier A", fee_jod=1.8)]
@@ -598,6 +598,7 @@ def test_agent_integration_infeasible_offers_alternatives_then_approves_pickup(c
 
 
 def test_agent_integration_low_margin_escalates_without_approval_or_commit(conn):
+    conn.execute("UPDATE products SET price_jod = 8.0 WHERE product_id = 'P01'")  # margin 17.7%, below 20%
     def transport(request: httpx.Request) -> httpx.Response:
         if request.method == "GET" and request.url.path == "/quotes":
             return httpx.Response(200, json=[_quote_dict("Q-A", "Courier A", 1.5)])
