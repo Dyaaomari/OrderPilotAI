@@ -19,13 +19,50 @@ LATIN = "U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212"
 ARABIC = "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF"
 
 # Eight-point star tile, a common motif in Levantine ornament.
-TILE = base64.b64encode(
-    b'<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" fill="none" '
-    b'stroke="#FF8F3A" stroke-width="1" opacity=".28">'
-    b'<rect x="14" y="14" width="28" height="28"/>'
-    b'<rect x="14" y="14" width="28" height="28" transform="rotate(45 28 28)"/>'
-    b'<path d="M0 28h8M48 28h8M28 0v8M28 48v8"/></svg>'
-).decode()
+def _svg(markup: str) -> str:
+    return "data:image/svg+xml;base64," + base64.b64encode(markup.encode()).decode()
+
+
+TILE = _svg(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" fill="none" '
+    'stroke="#FF8F3A" stroke-width="1" opacity=".16">'
+    '<rect x="14" y="14" width="28" height="28"/>'
+    '<rect x="14" y="14" width="28" height="28" transform="rotate(45 28 28)"/>'
+    '<path d="M0 28h8M48 28h8M28 0v8M28 48v8"/></svg>'
+)
+
+# Logo: a covered dish with a pilot's arrow above it.
+LOGO = _svg(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    '<rect width="64" height="64" rx="18" fill="#FF8F3A"/>'
+    '<path d="M13 44a19 19 0 0 1 38 0z" fill="#F7F2EB"/>'
+    '<rect x="10" y="46" width="44" height="5" rx="2.5" fill="#F7F2EB"/>'
+    '<path d="M32 9l8 14-8-4-8 4z" fill="#2A2F22"/></svg>'
+)
+
+# The product in one picture: the kitchen's dish, the route, the customer, the approval.
+SCENE = _svg(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 220">'
+    '<circle cx="170" cy="112" r="104" fill="#F7F2EB" opacity=".07"/>'
+    '<path d="M122 150C170 205 250 190 276 112" fill="none" stroke="#FF8F3A" '
+    'stroke-width="4" stroke-linecap="round" stroke-dasharray="2 12"/>'
+    # dish
+    '<path d="M38 140a62 62 0 0 1 124 0z" fill="#F7F2EB"/>'
+    '<path d="M56 134a45 45 0 0 1 34-35" fill="none" stroke="#D3C1AA" stroke-width="6" '
+    'stroke-linecap="round"/>'
+    '<circle cx="100" cy="72" r="8" fill="#FF8F3A"/>'
+    '<rect x="26" y="144" width="148" height="11" rx="5.5" fill="#E4D5C3"/>'
+    # steam
+    '<path d="M78 58c-10-12 8-16-2-30M124 62c-10-12 8-16-2-30" fill="none" '
+    'stroke="#E4D5C3" stroke-width="4" stroke-linecap="round" opacity=".7"/>'
+    # destination pin
+    '<path d="M276 106c-18-22-26-32-26-45a26 26 0 0 1 52 0c0 13-8 23-26 45z" fill="#FF8F3A"/>'
+    '<circle cx="276" cy="61" r="10" fill="#4B5A3C"/>'
+    # approval badge
+    '<circle cx="212" cy="178" r="25" fill="#F7F2EB"/>'
+    '<path d="M200 178l8 8 16-17" fill="none" stroke="#4B5A3C" stroke-width="6" '
+    'stroke-linecap="round" stroke-linejoin="round"/></svg>'
+)
 
 CSS = """
 html, body, [data-testid="stApp"], button, input, textarea, h1, h2, h3, h4, p, label {
@@ -33,15 +70,23 @@ html, body, [data-testid="stApp"], button, input, textarea, h1, h2, h3, h4, p, l
 [data-testid="stHeader"] {background: transparent;}
 .block-container {padding-top: 1.6rem; max-width: 1120px;}
 
-.op-hero {position: relative; overflow: hidden; border-radius: 1.4rem; padding: 1.8rem 2.2rem;
-  background: #4B5A3C; color: #fff; display: flex; justify-content: space-between;
-  align-items: center; gap: 1.5rem; flex-wrap: wrap;}
-.op-hero::after {content: ""; position: absolute; inset: 0 0 0 55%; background: url(data:image/svg+xml;base64,__TILE__);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000); mask-image: linear-gradient(90deg, transparent, #000);}
+.op-hero {position: relative; overflow: hidden; border-radius: 1.8rem; padding: 2.4rem 2.6rem; color: #F7F2EB;
+  background: radial-gradient(120% 140% at 85% 20%, #66774F 0%, #4B5A3C 45%, #36432A 100%);
+  display: flex; align-items: center; justify-content: space-between; gap: 2rem; box-shadow: 0 18px 40px #4B5A3C40;}
+.op-hero::after {content: ""; position: absolute; inset: 0; background: url(__TILE__); pointer-events: none;
+  -webkit-mask-image: linear-gradient(100deg, transparent 35%, #000); mask-image: linear-gradient(100deg, transparent 35%, #000);}
 .op-hero > * {position: relative; z-index: 1;}
-.op-hero .name {font-size: 2.3rem; font-weight: 600; line-height: 1.2;}
-.op-hero .sub {color: #E4D5C3; max-width: 34rem; margin-top: .3rem;}
-.op-hero .ar {font-size: 1.7rem; font-weight: 600; color: #FF8F3A; direction: rtl;}
+.op-hero > div {flex: 1; min-width: 0;}
+.op-brand {display: flex; align-items: center; gap: 1.1rem;}
+.op-brand img {width: 4.2rem; height: 4.2rem;}
+.op-hero .name {font-size: 3.1rem; font-weight: 600; line-height: 1.1; letter-spacing: -.02em;}
+.op-hero .name span {color: #FF8F3A;}
+.op-hero .lead {font-size: 1.25rem; margin: 1.1rem 0 .4rem; max-width: 33rem;}
+.op-hero .sub {color: #E4D5C3; max-width: 33rem; font-size: .95rem;}
+.op-chips {display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1.3rem;}
+.op-chips b {font-weight: 400; font-size: .8rem; padding: .3rem .7rem; border-radius: 2rem;
+  background: #F7F2EB1A; border: 1px solid #F7F2EB38;}
+.op-scene {width: 20rem; max-width: 38%; flex: none;}
 
 .op-steps {display: flex; margin: 1.3rem 0 1.6rem;}
 .op-step {flex: 1; position: relative; text-align: center; color: #6F6A58; font-size: .9rem;}
@@ -104,7 +149,7 @@ html, body, [data-testid="stApp"], button, input, textarea, h1, h2, h3, h4, p, l
 textarea, input, [data-testid="stAlert"] p {unicode-bidi: plaintext; text-align: start;}
 textarea {font-size: 1.05rem !important; line-height: 1.8 !important;}
 .stButton button {font-weight: 600;}
-@media (max-width: 640px) {.op-hero .name {font-size: 1.7rem;} .op-step {font-size: .72rem;}}
+@media (max-width: 800px) {.op-scene {display: none;} .op-hero {padding: 1.6rem;} .op-hero .name {font-size: 2rem;} .op-step {font-size: .72rem;}}
 """
 
 STEPS = ["Request", "Checks & customer", "Owner approval", "Execution"]
@@ -136,10 +181,15 @@ def _stylesheet() -> str:
 def header() -> None:
     html(_stylesheet())
     html(
-        '<div class="op-hero"><div><div class="name">OrderPilot AI</div>'
-        '<div class="sub">Every home-kitchen order is checked before it is promised, and nothing '
-        "is reserved without the owner. All data is synthetic.</div></div>"
-        '<div class="ar">اتأكّد قبل ما توعد</div></div>'
+        '<div class="op-hero"><div>'
+        f'<div class="op-brand"><img src="{LOGO}" alt="">'
+        '<div class="name">OrderPilot <span>AI</span></div></div>'
+        '<div class="lead">The order agent for Jordanian home kitchens.</div>'
+        '<div class="sub">It checks every order before you promise it, and reserves nothing '
+        "until you approve. All data is synthetic.</div>"
+        '<div class="op-chips"><b>Stock and kitchen time</b><b>Courier quotes</b>'
+        "<b>Your approval</b><b>PDF confirmation</b></div></div>"
+        f'<img class="op-scene" src="{SCENE}" alt=""></div>'
     )
 
 
