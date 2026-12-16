@@ -69,6 +69,8 @@ the key is missing, the app shows how to fix it instead of crashing.
 
 ## What is on the screen
 
+- A customer's total budget ("ميزانيتي 20 دينار") is checked by the validator: an order over it is never offered for approval.
+- **Retry now** appears when the PDF or courier task failed after a commit; retrying never duplicates it.
 - **English / العربية** switch at the top. Customer messages are accepted in either language.
 - **Waiting for your approval:** every paused order, with **Open** to return to it.
 - **Available items** and **Stock levels:** read from the database. Orange is stock reserved by

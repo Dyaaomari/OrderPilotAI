@@ -211,3 +211,31 @@ def test_evaluator_returns_complete_agent_contract(conn):
     assert out["slot"].slot_id == 1
     assert out["quote"].quote_id == q.quote_id
     assert out["validation"].cost is not None
+
+
+def test_budget_counts_food_plus_the_delivery_fee_the_customer_pays():
+    from contracts.models import OrderRequest
+    from logic.validator import validate_budget
+
+    request = OrderRequest(raw_text="x", budget_jod=18.0)
+    assert validate_budget(request, 18.0) == []
+    assert validate_budget(request, 18.8) == [ReasonCode.BUDGET_EXCEEDED]
+    assert validate_budget(OrderRequest(raw_text="x"), 500.0) == []
+
+
+def test_order_over_budget_is_never_feasible(tmp_path):
+    from contracts.models import OrderItem, OrderRequest
+    from db.connection import connect
+    from db.init import init_db
+
+    path = tmp_path / "budget.db"
+    init_db(path)
+    conn = connect(path)
+    request = OrderRequest(raw_text="x", items=[OrderItem(product_id="P02", qty=2)],
+                           fulfillment=Fulfillment.PICKUP, deadline=datetime.now() + timedelta(days=2))
+    assert evaluate(conn=conn, order_request=request)["validation"].feasible
+    result = evaluate(conn=conn, order_request=request.model_copy(update={"budget_jod": 0.5}))
+    assert not result["validation"].feasible
+    assert ReasonCode.BUDGET_EXCEEDED in result["validation"].violations
+    assert result["alternatives"]
+    conn.close()

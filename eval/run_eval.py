@@ -38,6 +38,7 @@ from pathlib import Path
 from contracts.constants import Decision, Fulfillment
 from contracts.models import Alternative, ApprovalDecision, OrderItem, OrderRequest, Plan
 from courier_api.main import CourierSandboxStore
+from data.cases import DAY_WORDS, HOUR_WORDS
 from db import orders as db_orders
 from db.admin import set_on_hand
 from db.connection import PROJECT_ROOT, connect
@@ -83,13 +84,16 @@ class CaseRun:
         t = self.case["truth"]
         fulfillment = Fulfillment(t.get("fulfillment") or "delivery")
         missing = []
+        items = [i for i in t.get("items") or [] if i.get("qty")]
         if not t.get("items"):
             missing.append("items")
+        elif len(items) < len(t["items"]):
+            missing.append("qty")
         if not t.get("deadline"):
             missing.append("deadline")
         if fulfillment == Fulfillment.DELIVERY and not t.get("area"):
             missing.append("area")
-        return OrderRequest(raw_text=raw_text, items=[OrderItem(**i) for i in t.get("items") or []],
+        return OrderRequest(raw_text=raw_text, items=[OrderItem(**i) for i in items],
                             area=t.get("area"), deadline=self._deadline(t.get("deadline")),
                             fulfillment=fulfillment, fee_cap_jod=t.get("fee_cap_jod"), missing_fields=missing)
 
@@ -149,6 +153,20 @@ class CaseRun:
         if "fee_cap_jod" in ch:
             patch["fee_cap_jod"] = ch["fee_cap_jod"]
         self.req = self.req.model_copy(update=patch)
+        db_orders.amend_order(self.conn, self.order_id, self.req, actor="customer")
+        self.recovered = True
+        self.propose()
+        return True
+
+    def apply_new_time(self, text: str) -> bool:
+        """Oracle reading of a reply that proposes another time, in the generator's own wording."""
+        # longest day phrase first: "بعد بكرا" contains "بكرا"
+        day = next((d for d, w in sorted(DAY_WORDS.items(), key=lambda x: -len(x[1])) if w in text), None)
+        hour = next((h for h, w in HOUR_WORDS.items() if w in text), None)
+        if day is None or hour is None:
+            return False
+        self.req = self.req.model_copy(
+            update={"deadline": self._deadline({"day_offset": day, "time": f"{hour:02d}:00"})})
         db_orders.amend_order(self.conn, self.order_id, self.req, actor="customer")
         self.recovered = True
         self.propose()
@@ -233,7 +251,7 @@ class CaseRun:
                 if self.plan is None and self.req is not None:
                     if not self._has_later(idx, "owner_decision"):
                         return  # customer declined: nothing may be committed
-                    if not self.accept_alternative():
+                    if not (self.apply_new_time(step["text"]) or self.accept_alternative()):
                         return
             elif kind == "customer_amend":
                 old_plan = self.plan

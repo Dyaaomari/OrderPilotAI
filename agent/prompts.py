@@ -83,6 +83,7 @@ def build_intake_system_prompt(conn: sqlite3.Connection, now: datetime) -> str:
    - Otherwise default to `fulfillment = "delivery"`.
 4. Fee cap:
    - Extract `fee_cap_jod` when the customer caps delivery cost (`دينار` = 1.0, `دينار ونص` = 1.5, `دينارين` = 2.0, `دينارين ونص` = 2.5, `3 دنانير` = 3.0, `2 JD` = 2.0).
+   - Extract `budget_jod` only when the customer limits the TOTAL price of the order (`ميزانيتي 20 دينار`, `المجموع ما يزيد عن 20`), not the delivery fee.
 5. **NEVER GUESS MISSING OR UNKNOWN FIELDS:**
    - If `fulfillment == "delivery"` and no area is given, add `"area"` to `missing_fields` and set `area = null`.
    - If the area is not in the valid areas list, add `"area"` to `missing_fields` and note `UNKNOWN_AREA`.

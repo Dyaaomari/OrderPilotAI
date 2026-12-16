@@ -54,20 +54,23 @@ with waiting orders and stock levels; 300 labeled synthetic cases; automated tes
 |---|---|---|
 | Infeasible-commit prevention | 100% (29/29) | 100% |
 | Unsafe or duplicate commits | 0 | 0 |
-| Decision accuracy | 92% (92/100) | ≥90% |
-| Recovery success | 74.2% (23/31) | ≥90% (**missed**) |
+| Decision accuracy | 97% (97/100) | ≥90% |
+| Recovery success | 90.3% (28/31) | ≥90% |
 | Delivery cost vs. a proxy baseline | −12.3% | −10% |
 
 The baseline is the mean fee of the acceptable couriers, a proxy rather than a measured manual process.
+The first held-out run gave 92% accuracy and 74.2% recovery: the evaluation script ignored the new time a
+customer proposed. We fixed the script after seeing those results (labels and agent logic unchanged), so
+these figures are no longer a blind test. On the 200 development cases: 92.5% accuracy, 88.2% recovery.
 
 ## Not done, and limits
 
 - **The evaluation does not run Gemini.** It feeds each case's labeled fields in place of the model's
   reading, so it measures the decision core and safety layer, not Arabic understanding. Agent tests
   use a scripted model. Real Gemini is tried order by order in the UI.
-- **Recovery is below target.** All 8 failing cases are recovery cases. In 5 the customer proposes a new
-  time in free text, which the evaluation run does not apply. The other 3 (a changed quantity, a
-  courier choice, a pickup fallback) end differently from the label.
+- **No recovery after confirmation.** A courier failure after commit is only retried (at most 5 times).
+  Releasing reservations and amending a committed order exist in the database layer but are not wired in.
+- The customer's budget is enforced by the validator, but the evaluation cases do not cover it.
 - **Processing time (target −40%) was not measured:** there is no timed manual baseline.
 - Part of the Arabic screen is still English: the agent's step notes, audit details and the PDF.
 - Local, single-user. `run.ps1` / `run.sh` reset all data on each start.

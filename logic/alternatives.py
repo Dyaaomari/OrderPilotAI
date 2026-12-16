@@ -59,6 +59,7 @@ _PICKUP_TRIGGER_VIOLATIONS = _COURIER_VIOLATIONS | {
     ReasonCode.NO_COVERAGE,
     ReasonCode.UNKNOWN_AREA,
     ReasonCode.LOW_MARGIN,
+    ReasonCode.BUDGET_EXCEEDED,
 }
 
 
@@ -604,7 +605,7 @@ def generate_alternatives(
         )
 
     # 5. reduce_qty — only when available inventory and kitchen capacity prove reduced qty is feasible
-    if has_stock_shortage or ReasonCode.NO_SLOT in violation_set:
+    if has_stock_shortage or {ReasonCode.NO_SLOT, ReasonCode.BUDGET_EXCEEDED} & violation_set:
         alternatives.extend(
             _suggest_reduce_qty(
                 conn,
@@ -622,7 +623,9 @@ def generate_alternatives(
     alternatives = _dedupe_alternatives(alternatives)
 
     # 6. escalate — human/owner review when policy exception (LOW_MARGIN) or requested with no safe option
-    if not alternatives and (ReasonCode.LOW_MARGIN in violation_set or include_escalate):
+    if not alternatives and (
+        {ReasonCode.LOW_MARGIN, ReasonCode.BUDGET_EXCEEDED} & violation_set or include_escalate
+    ):
         alternatives.append(_build_escalate(violations))
 
     return alternatives
