@@ -21,6 +21,7 @@ REASONS = {
     "COURIER_UNAVAILABLE": ("Courier unavailable", "شركة التوصيل غير متاحة"),
     "NOT_FOOD_SAFE": ("Not food safe", "غير مناسب للأكل"),
     "FEE_CAP_EXCEEDED": ("Over fee cap", "أعلى من سقف التوصيل"),
+    "BUDGET_EXCEEDED": ("Over the customer's budget", "أعلى من ميزانية الزبون"),
     "LATE_ARRIVAL": ("Arrives late", "بيوصل متأخر"),
     "LOW_MARGIN": ("Low margin", "هامش ربح قليل"),
     "NO_COVERAGE": ("No coverage", "المنطقة غير مغطاة"),

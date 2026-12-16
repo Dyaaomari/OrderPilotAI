@@ -27,10 +27,11 @@ import streamlit as st  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
 
 from contracts.constants import AREAS, Decision  # noqa: E402
-from contracts.models import ApprovalDecision  # noqa: E402
+from contracts.models import ApprovalDecision, CommitResult  # noqa: E402
 from db import repository as repo  # noqa: E402
 from db.audit import list_events  # noqa: E402
 from db.connection import checkpoint_path, db_path  # noqa: E402
+from execution.commit import execution_status  # noqa: E402
 from ui.examples import EXAMPLES, ZARQA_SCENARIO  # noqa: E402
 from ui.i18n import (  # noqa: E402
     ACTIONS_AR,
@@ -274,10 +275,12 @@ def render_customer(agent, res: dict) -> None:
             st.rerun()
 
 
-def render_execution(res: dict) -> None:
+def render_execution(agent, res: dict) -> None:
     cr = res.get("commit_result") or {}
     if hasattr(cr, "model_dump"):
         cr = cr.model_dump(mode="json")
+    if cr.get("status") == "pending":  # the checkpoint may predate a successful retry
+        cr = execution_status(get_conn(), CommitResult.model_validate(cr)).model_dump(mode="json")
     outcome = res.get("outcome")
     if cr:
         status = cr.get("status")
@@ -301,9 +304,16 @@ def render_execution(res: dict) -> None:
         elif pdf:
             st.write(tr("PDF not found on disk: ", "ملف PDF غير موجود: ") + str(pdf))
         if status == "pending":
-            st.warning(tr("Some follow-up work (PDF / courier task) is still queued. It is retried without "
-                          "duplicates; the order is not shown as done until it finishes.",
-                          "لسا في خطوات بالانتظار (PDF أو مهمة التوصيل). بتنعاد بدون تكرار."))
+            st.warning(tr("Some follow-up work (PDF / courier task) is still queued. Retrying never "
+                          "duplicates it; the order is not shown as done until it finishes.",
+                          "لسا في خطوات بالانتظار (PDF أو مهمة التوصيل). إعادة المحاولة ما بتكررها."))
+            if agent and st.button(tr("Retry now", "أعد المحاولة")):
+                try:
+                    agent.retry_pending_outbox(cr["order_id"])
+                except Exception as exc:  # noqa: BLE001 - a failed retry must not take the page down
+                    st.error(f"{type(exc).__name__}: {exc}")
+                else:
+                    st.rerun()
     else:
         msg = {
             "no_commit": tr("No reservation, no PDF, no courier task.", "لا حجز ولا PDF ولا مهمة توصيل."),
@@ -424,7 +434,7 @@ else:
     elif res.get("interrupted") and gate.get("gate") == "customer":
         render_customer(agent, res)
     else:
-        render_execution(res)
+        render_execution(agent, res)
         render_stock(get_conn())
     st.write("")
     steps_tab, audit_tab = st.tabs([tr("What the agent did", "شو عمل الوكيل"), tr("Audit log (SQLite)", "سجل التدقيق")])

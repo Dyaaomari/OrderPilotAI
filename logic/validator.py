@@ -202,6 +202,13 @@ def validate_quote(
     return selected_slot, _dedupe_reasons(violations)
 
 
+def validate_budget(order_request: OrderRequest, customer_total: float) -> list[ReasonCode]:
+    """The customer's total (food plus any delivery fee they pay) must fit their budget."""
+    if order_request.budget_jod is not None and customer_total > order_request.budget_jod + _EPS:
+        return [ReasonCode.BUDGET_EXCEEDED]
+    return []
+
+
 # ------------------------------------------------------------ pickup & delivery paths
 
 def _safe_cost(
@@ -233,6 +240,7 @@ def validate_pickup(
     cost = _safe_cost(conn, order_request.items, quote=None, delivery_paid_by="customer")
     if cost is not None:
         violations.extend(validate_margin(cost, min_margin=min_margin))
+        violations.extend(validate_budget(order_request, cost.revenue))
 
     fitting_slots: list[SlotOption] = []
     if ReasonCode.UNKNOWN_PRODUCT not in violations:
@@ -352,7 +360,12 @@ def validate_delivery(
                 if q_cost is not None:
                     last_cost = q_cost
                     q_reasons = _dedupe_reasons(
-                        q_reasons + validate_margin(q_cost, min_margin=min_margin)
+                        q_reasons
+                        + validate_margin(q_cost, min_margin=min_margin)
+                        + validate_budget(
+                            order_request,
+                            q_cost.revenue + (quote.fee_jod if delivery_paid_by == "customer" else 0.0),
+                        )
                     )
 
                 if not q_reasons and not base_violations and selected_slot is not None and q_cost is not None:
