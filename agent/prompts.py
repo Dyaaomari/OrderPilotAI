@@ -135,6 +135,11 @@ def build_clarification_message(missing_fields: list[str], unknown_product: bool
     return f"لإتمام التحقق من طلبك، يرجى توضيح: {joined}."
 
 
+def _short_time(value: str | None) -> str:
+    """`2026-12-17T16:00:00` -> `17/12 16:00` for customer-facing text."""
+    return datetime.fromisoformat(value).strftime("%d/%m %H:%M") if value else "-"
+
+
 def format_plan_summary_ar(plan_dict: dict[str, Any]) -> str:
     """Build a concise, data-grounded Arabic summary of a proposed `Plan` (no invented numbers)."""
     fulfillment = plan_dict.get("fulfillment")
@@ -144,14 +149,14 @@ def format_plan_summary_ar(plan_dict: dict[str, Any]) -> str:
 
     parts = [
         f"الطلب {plan_dict.get('order_id')} (نسخة {plan_dict.get('version')})",
-        f"جاهز بالمطبخ الساعة {slot.get('ready_at', '-')}",
+        f"جاهز بالمطبخ: {_short_time(slot.get('ready_at'))}",
     ]
     if fulfillment == "pickup" or not quote:
         parts.append("الاستلام: من المطبخ مباشرة (بدون رسوم توصيل)")
     else:
         parts.append(
-            f"التوصيل: {quote.get('courier')} إلى {plan_dict.get('area')} "
-            f"برسوم {quote.get('fee_jod', 0):.3f} دينار (الوصول المتوقع {quote.get('eta', '-')})"
+            f"التوصيل: {quote.get('courier')} إلى {AREAS.get(plan_dict.get('area'), {}).get('name_ar', plan_dict.get('area'))} "
+            f"برسوم {quote.get('fee_jod', 0):.3f} دينار (الوصول المتوقع {_short_time(quote.get('eta'))})"
         )
     parts.append(
         f"الإجمالي للزبون: {plan_dict.get('price_jod', 0):.3f} دينار | "

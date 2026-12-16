@@ -29,36 +29,12 @@ from contracts.constants import AREAS, Decision  # noqa: E402
 from contracts.models import ApprovalDecision  # noqa: E402
 from db.audit import list_events  # noqa: E402
 from db.connection import checkpoint_path, db_path  # noqa: E402
+from ui.examples import EXAMPLES, ZARQA_SCENARIO  # noqa: E402
+from ui.style import header, progress  # noqa: E402
 
 load_dotenv(ROOT / ".env", override=True)  # a key saved after the first run must win over the empty one
 
-st.set_page_config(page_title="OrderPilot AI", layout="wide")
-
-EXAMPLES = {
-    "Kunafa to Zarqa (recommended first)":
-        "مرحبا، بدي 2 كنافة ناعمة بكرا الساعة 4 العصر توصيل للزرقاء، بس التوصيل ما يزيد عن 2 دينار",
-    "Normal pickup":
-        "بدي 3 صواني مقلوبة بعد بكرا الساعة 2 الظهر، رح اجي آخذهم من المطبخ",
-    "Mansaf x2 (stock shortage)":
-        "بدي 2 منسف بكرا الساعة 1 الظهر، بمر آخذهم من المطبخ",
-    "Missing area (clarification)":
-        "بدي علبة ورق عنب بكرا الساعة 5 توصيل",
-    "Odd input":
-        "شو الأخبار؟",
-}
-
-# Courier quotes for the Phase One Kunafa -> Zarqa story. They are loaded into the
-# courier sandbox through its admin API; the agent still has to fetch, rank, refresh
-# and validate them itself.
-ZARQA_SCENARIO = [
-    {"courier": "Courier A", "fee_jod": 1.80, "travel_min": 40, "food_suitable": True, "available": True,
-     "expires_in_min": 60},
-    {"courier": "Courier B", "fee_jod": 1.50, "travel_min": 40, "food_suitable": False, "available": True,
-     "expires_in_min": 60},
-    {"courier": "Courier C", "fee_jod": 2.50, "travel_min": 35, "food_suitable": True, "available": True,
-     "expires_in_min": 60},
-]
-
+st.set_page_config(page_title="OrderPilot AI", page_icon="🍲", layout="wide")
 
 # ------------------------------------------------------------------ resources
 
@@ -150,6 +126,10 @@ def fmt_dt(value) -> str:
         return str(value)
 
 
+def reason_badges(codes: list) -> str:
+    return " ".join(f":orange-badge[{str(c).replace('_', ' ').capitalize()}]" for c in codes)
+
+
 def render_steps(steps: list[dict]) -> None:
     st.subheader("Agent steps (tools called)")
     if not steps:
@@ -164,25 +144,25 @@ def render_steps(steps: list[dict]) -> None:
 def render_plan(plan: dict, state: dict) -> None:
     names = product_names()
     c1, c2, c3 = st.columns(3)
-    with c1:
-        st.markdown("**Items**")
+    with c1.container(border=True, height="stretch"):
+        st.markdown("**🍽️ Items**")
         for it in plan.get("items", []):
             st.write(f"- {it['qty']} × {names.get(it['product_id'], it['product_id'])}")
         st.markdown(f"**Fulfillment:** {plan.get('fulfillment')}"
                     + (f" → {AREAS.get(plan.get('area') or '', {}).get('name_en', plan.get('area'))}"
                        if plan.get("area") else ""))
-    with c2:
+    with c2.container(border=True, height="stretch"):
         slot = plan.get("slot") or {}
-        st.markdown("**Kitchen slot**")
+        st.markdown("**👩‍🍳 Kitchen slot**")
         st.write(f"{fmt_dt(slot.get('start'))} – {fmt_dt(slot.get('end'))}")
         st.write(f"Ready at {fmt_dt(slot.get('ready_at'))} · free {slot.get('free_min')} min")
         rc = state.get("resource_check") or {}
         if rc:
             st.write(f"Stock check: {'OK' if not rc.get('shortages') else 'SHORTAGE'} · "
                      f"prep {rc.get('prep_minutes')} min")
-    with c3:
+    with c3.container(border=True, height="stretch"):
         q = plan.get("quote")
-        st.markdown("**Courier**")
+        st.markdown("**🛵 Courier**")
         if q:
             st.write(f"{q['courier']} · {q['fee_jod']:.2f} JOD (paid by {plan.get('delivery_paid_by')})")
             st.write(f"Pickup {fmt_dt(q.get('pickup_at'))} · arrives {fmt_dt(q.get('eta'))}")
@@ -199,13 +179,16 @@ def render_plan(plan: dict, state: dict) -> None:
     m2.metric("Contribution", f"{cost.get('contribution', 0):.2f} JOD")
     m3.metric("Margin", f"{100 * cost.get('margin', 0):.1f}%")
     st.markdown("**Cost breakdown (JOD)**")
-    st.table({k: [cost.get(k)] for k in ("revenue", "ingredients", "packaging", "labor",
-                                         "delivery_merchant_paid", "contribution")})
+    labels = {"revenue": "Revenue", "ingredients": "Ingredients", "packaging": "Packaging",
+              "labor": "Labor", "delivery_merchant_paid": "Delivery (kitchen)",
+              "contribution": "Contribution"}
+    st.dataframe([{name: f"{cost.get(key, 0):.2f}" for key, name in labels.items()}],
+                 hide_index=True, width="stretch")
     if plan.get("explanation_ar"):
         st.markdown("**Explanation**")
         st.info(plan["explanation_ar"])
     if plan.get("reason_codes"):
-        st.write("Reason codes:", ", ".join(plan["reason_codes"]))
+        st.markdown(reason_badges(plan["reason_codes"]))
     alts = plan.get("alternatives") or []
     if alts:
         st.markdown("**Alternatives considered**")
@@ -263,7 +246,7 @@ def render_customer(agent, res: dict) -> None:
     if gate.get("missing_fields"):
         st.write("Missing:", ", ".join(gate["missing_fields"]))
     if gate.get("reason_codes"):
-        st.write("Reason codes:", ", ".join(gate["reason_codes"]))
+        st.markdown(reason_badges(gate["reason_codes"]))
     for i, alt in enumerate(gate.get("alternatives") or []):
         c1, c2 = st.columns([4, 1])
         c1.write(f"**{alt.get('kind')}** — {alt.get('description_ar')}")
@@ -315,7 +298,7 @@ def render_execution(res: dict) -> None:
     if res.get("error_message"):
         st.error(res["error_message"])
     if res.get("reason_codes"):
-        st.write("Reason codes:", ", ".join(map(str, res["reason_codes"])))
+        st.markdown(reason_badges(res["reason_codes"]))
 
 
 def render_audit(order_id: str | None) -> None:
@@ -335,9 +318,7 @@ st.session_state.setdefault("error", None)
 st.session_state.setdefault("history", [])
 st.session_state.setdefault("thread_id", None)
 
-st.title("OrderPilot AI")
-st.caption("Feasibility check and recovery before commitment, for Jordanian home-food kitchens. "
-           "All data is synthetic.")
+header()
 
 if not Path(db_path()).exists():
     st.error("Database not found. Run `python -m db.reset` first (run.ps1 / run.sh do this for you).")
@@ -350,15 +331,15 @@ with st.sidebar:
     st.header("System check")
     (st.success if agent else st.error)("Gemini: ready" if agent else "Gemini: not configured")
     (st.success if api_ok else st.error)(f"Courier API {courier_url()}: {'up' if api_ok else api_msg}")
-    st.header("Courier sandbox (demo events)")
+    st.header("Demo controls")
+    st.caption("Simulate courier events in the sandbox.")
     if st.button("Load Kunafa → Zarqa courier quotes"):
         courier_event({"event": "reset"})
         courier_event({"event": "courier_quotes", "area": "zarqa", "quotes": ZARQA_SCENARIO})
     courier = st.selectbox("Courier", ["Courier A", "Courier B", "Courier C", "Courier D"])
-    c1, c2 = st.columns(2)
-    if c1.button("Expire its quote"):
+    if st.button("Expire its quote", width="stretch"):
         courier_event({"event": "quote_expires", "courier": courier})
-    if c2.button("Make unavailable"):
+    if st.button("Make unavailable", width="stretch"):
         courier_event({"event": "courier_unavailable", "courier": courier})
     if st.button("Reset sandbox events"):
         courier_event({"event": "reset"})
@@ -384,6 +365,7 @@ if st.session_state.result is None and saved_thread and agent is not None:
     st.session_state.thread_id = saved_thread
 
 res = st.session_state.result
+progress(res)
 
 if res is None:
     st.header("New customer request")
