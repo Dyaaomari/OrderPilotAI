@@ -15,6 +15,7 @@ import sqlite3
 import sys
 import uuid
 from datetime import datetime
+from html import escape as esc
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,18 +32,29 @@ from db import repository as repo  # noqa: E402
 from db.audit import list_events  # noqa: E402
 from db.connection import checkpoint_path, db_path  # noqa: E402
 from ui.examples import EXAMPLES, ZARQA_SCENARIO  # noqa: E402
+from ui.i18n import (  # noqa: E402
+    ACTIONS_AR,
+    EXAMPLE_LABELS_AR,
+    UNITS_EN,
+    alternative_text,
+    is_ar,
+    reason_label,
+    tr,
+)
 from ui.style import (  # noqa: E402
     customer_message,
     header,
     html,
     journey,
     menu_table,
+    notice,
     progress,
     stamp,
     stats,
     status_dot,
     steps_timeline,
-    summary_ar,
+    summary,
+    title,
     ticket,
 )
 
@@ -78,11 +90,11 @@ def courier_event(payload: dict) -> None:
     try:
         r = httpx.post(f"{courier_url()}/admin/events", json=payload, timeout=5)
         if r.status_code == 200:
-            st.sidebar.success(f"Sandbox: {payload.get('event')} OK")
+            st.sidebar.success(tr("Sandbox updated", "تم تحديث بيئة التجربة"))
         else:
-            st.sidebar.error(f"Sandbox refused: {r.text[:200]}")
+            st.sidebar.error(tr("Sandbox refused: ", "رفضت بيئة التجربة: ") + r.text[:200])
     except httpx.HTTPError as exc:
-        st.sidebar.error(f"Courier API not reachable: {exc}")
+        st.sidebar.error(tr("Courier API not reachable: ", "خدمة التوصيل لا ترد: ") + str(exc))
 
 
 def get_agent():
@@ -121,102 +133,103 @@ def call_agent(label: str, fn, *args, **kwargs) -> None:
             return
     st.session_state.error = None
     st.session_state.result = result
-    st.session_state.history.append((label, result.get("outcome")))
 
 
 # ------------------------------------------------------------------ rendering helpers
 
 def product_names() -> dict[str, str]:
     rows = get_conn().execute("SELECT product_id, name_ar, name_en FROM products").fetchall()
-    return {r["product_id"]: f"{r['name_ar']} ({r['name_en']})" for r in rows}
-
-
-def reason_badges(codes: list) -> str:
-    return " ".join(f":orange-badge[{str(c).replace('_', ' ').capitalize()}]" for c in codes)
-
-
-UNITS_EN = {"صينية": "tray", "كيلو": "kg", "علبة 1 كغ": "1 kg box", "دزينة": "dozen",
-            "سدر (4 أشخاص)": "platter (serves 4)", "طنجرة (4 أشخاص)": "pot (serves 4)",
-            "صينية (4 أرغفة)": "tray (4 loaves)", "مرطبان": "jar", "قالب": "cake"}
+    return {r["product_id"]: r["name_ar" if is_ar() else "name_en"] for r in rows}
 
 
 def render_menu() -> None:
     """The products the agent can take orders for, read from the database."""
     products = repo.list_products(get_conn())
-    with st.expander(f"الأصناف المتوفرة · Available items ({len(products)})"):
-        arabic = st.segmented_control(
-            "Menu language", ["العربية", "English"], default="العربية", label_visibility="collapsed"
-        ) != "English"
-        st.caption("الوكيل بيستقبل طلبات هاي الأصناف فقط." if arabic
-                   else "The agent only takes orders for these items.")
-        html(menu_table(products, arabic, UNITS_EN))
+    with st.expander(f"{tr('Available items', 'الأصناف المتوفرة')} ({len(products)})"):
+        st.caption(tr("The agent only takes orders for these items.",
+                      "الوكيل بيستقبل طلبات هاي الأصناف فقط."))
+        html(menu_table(products, is_ar(), UNITS_EN))
 
 
 def render_steps(steps: list[dict]) -> None:
     if not steps:
-        st.caption("No steps yet.")
+        st.caption(tr("No steps yet.", "لا يوجد خطوات بعد."))
         return
+    if is_ar():  # rationales are the model's English notes; the Arabic view shows the step names
+        steps = [{"ok": x.get("ok", True), "action": ACTIONS_AR.get(x.get("action"), x.get("action")),
+                  "node": ""} for x in steps]
     steps_timeline(steps)
 
 
+def area_label(key: str | None) -> str | None:
+    return AREAS.get(key or "", {}).get("name_ar" if is_ar() else "name_en")
+
+
 def render_plan(plan: dict, state: dict) -> None:
-    area = AREAS.get(plan.get("area") or "", {}).get("name_en")
     requested = (state.get("order_request") or {}).get("deadline")
+    html(summary(plan, area_label(plan.get("area"))))
     left, right = st.columns([5, 6], gap="large")
     with left:
         html(ticket(plan, product_names()))
     with right:
-        html(journey(plan, requested, area))
+        html(journey(plan, requested, area_label(plan.get("area"))))
         html(stats(plan.get("cost") or {}))
         rc = state.get("resource_check") or {}
         if rc:
-            stock = "shortage" if rc.get("shortages") else "available"
-            st.caption(f"Ingredients {stock}. Preparation takes {rc.get('prep_minutes')} minutes.")
-    html(summary_ar(plan, AREAS.get(plan.get("area") or "", {}).get("name_ar")))
-    if plan.get("reason_codes"):
-        st.markdown(reason_badges(plan["reason_codes"]))
+            stock = (tr("Ingredients short.", "في نقص بالمكونات.") if rc.get("shortages")
+                     else tr("Ingredients available.", "المكونات متوفرة."))
+            st.caption(f"{stock} " + tr(f"Preparation takes {rc.get('prep_minutes')} minutes.",
+                                        f"التحضير بياخد {rc.get('prep_minutes')} دقيقة."))
     alts = plan.get("alternatives") or []
     if alts:
-        st.markdown("**Alternatives considered**")
+        st.markdown(tr("**Alternatives considered**", "**بدائل تم فحصها**"))
         for a in alts:
-            st.write(f"- {a.get('kind')}: {a.get('description_ar')}")
+            st.write(f"- {alternative_text(a, product_names())}")
 
 
 def render_approval(agent, res: dict) -> None:
     gate = res["interrupt"]
     plan = gate.get("plan") or res.get("proposed_plan") or {}
-    st.subheader(f"Your approval: order {gate['order_id']}, plan v{gate['plan_version']}")
-    st.caption(f"plan_hash {gate['plan_hash'][:16]}… — the commit only accepts this exact version and hash.")
+    title(tr("Waiting for your approval", "بانتظار موافقتك"),
+          tr("Only this exact version can be confirmed: ", "بيتأكد فقط هاي النسخة بالذات: ")
+          + gate["plan_hash"][:16])
     render_plan(plan, res.get("state") or {})
 
     decision_base = {"order_id": gate["order_id"], "plan_version": gate["plan_version"],
                      "plan_hash": gate["plan_hash"]}
-    note = st.text_input("Note for the audit log (optional)", key="owner_note")
+    note = st.text_input(tr("Note for the audit log (optional)", "ملاحظة لسجل التدقيق (اختياري)"),
+                         key="owner_note")
     b1, b2, b3 = st.columns(3)
-    if b1.button("✅ Approve", type="primary", width="stretch"):
-        call_agent("Approve", agent.resume_owner_decision, res["thread_id"],
+    if b1.button(tr("✅ Approve", "✅ موافقة"), type="primary", width="stretch"):
+        call_agent(tr("Approve", "موافقة"), agent.resume_owner_decision, res["thread_id"],
                    ApprovalDecision(**decision_base, decision=Decision.APPROVE, note=note))
         st.rerun()
-    if b3.button("❌ Reject", width="stretch"):
-        call_agent("Reject", agent.resume_owner_decision, res["thread_id"],
+    if b3.button(tr("❌ Reject", "❌ رفض"), width="stretch"):
+        call_agent(tr("Reject", "رفض"), agent.resume_owner_decision, res["thread_id"],
                    ApprovalDecision(**decision_base, decision=Decision.REJECT, note=note))
         st.rerun()
-    with b2.popover("✏️ Edit", width="stretch"):
-        fulfillment = st.selectbox("Fulfillment", ["(keep)", "delivery", "pickup"])
-        area = st.selectbox("Area", ["(keep)"] + sorted(AREAS))
-        fee_cap = st.number_input("Fee cap JOD (0 = keep)", min_value=0.0, step=0.25)
-        deadline = st.text_input("New deadline (YYYY-MM-DDTHH:MM, empty = keep)")
-        if st.button("Send edit and re-plan"):
+    with b2.popover(tr("✏️ Edit", "✏️ تعديل"), width="stretch"):
+        keep = "(keep)"
+        choices = {keep: tr("(keep)", "(بدون تغيير)"), "delivery": tr("delivery", "توصيل"),
+                   "pickup": tr("pickup", "استلام")}
+        fulfillment = st.selectbox(tr("Fulfillment", "طريقة الاستلام"), list(choices), format_func=choices.get)
+        area = st.selectbox(tr("Area", "المنطقة"), [keep] + sorted(AREAS),
+                            format_func=lambda k: choices[keep] if k == keep else area_label(k))
+        fee_cap = st.number_input(tr("Fee cap JOD (0 = keep)", "سقف التوصيل بالدينار (0 = بدون تغيير)"),
+                                  min_value=0.0, step=0.25)
+        deadline = st.text_input(tr("New deadline (YYYY-MM-DDTHH:MM, empty = keep)",
+                                    "موعد جديد (YYYY-MM-DDTHH:MM، فارغ = بدون تغيير)"))
+        if st.button(tr("Send edit and re-plan", "أرسل التعديل وأعد التخطيط")):
             overrides = {}
-            if fulfillment != "(keep)":
+            if fulfillment != keep:
                 overrides["fulfillment"] = fulfillment
-            if area != "(keep)":
+            if area != keep:
                 overrides["area"] = area
             if fee_cap > 0:
                 overrides["fee_cap_jod"] = fee_cap
             if deadline.strip():
                 overrides["deadline"] = deadline.strip()
-            call_agent("Edit", agent.resume_owner_decision, res["thread_id"],
+            call_agent(tr("Edit", "تعديل"), agent.resume_owner_decision, res["thread_id"],
                        ApprovalDecision(**decision_base, decision=Decision.EDIT, note=note),
                        overrides=overrides or None)
             st.rerun()
@@ -224,32 +237,40 @@ def render_approval(agent, res: dict) -> None:
 
 def render_customer(agent, res: dict) -> None:
     gate = res["interrupt"]
-    title = "The agent needs more information" if gate.get("kind") == "clarify" \
-        else "Terms changed: the customer must accept an alternative"
-    st.header(title)
-    if gate.get("prompt_ar"):
-        st.info(gate["prompt_ar"])
-    if gate.get("missing_fields"):
-        st.write("Missing:", ", ".join(gate["missing_fields"]))
-    if gate.get("reason_codes"):
-        st.markdown(reason_badges(gate["reason_codes"]))
+    tags = [reason_label(c) for c in gate.get("reason_codes") or []]
+    if gate.get("kind") == "clarify":
+        notice(tr("One detail is missing", "في معلومة ناقصة"),
+               tr("Send the customer this question, then type the answer below.",
+                  "ابعت للزبون هالسؤال، وبعدين اكتب جوابه تحت."), tags)
+        if gate.get("prompt_ar"):
+            html(f'<div class="op-card"><span class="op-label">{tr("Message to the customer", "رسالة للزبون")}</span>'
+                 f'<p class="op-say" dir="auto">{esc(gate["prompt_ar"])}</p></div>')
+    else:
+        notice(tr("This order needs a change", "الطلب بده تعديل"),
+               tr("It cannot be done as asked. Nothing changes unless the customer accepts.",
+                  "ما بزبط بالشروط المطلوبة. ما بيتغير إشي إلا إذا وافق الزبون."), tags)
+    names = product_names()
     for i, alt in enumerate(gate.get("alternatives") or []):
-        card = st.container(border=True)
-        c1, c2 = card.columns([4, 1], vertical_alignment="center")
-        c1.markdown(f"**{str(alt.get('kind')).replace('_', ' ').capitalize()}**")
-        c1.write(alt.get("description_ar"))
-        if c2.button("Customer accepts", key=f"alt{i}", type="primary", width="stretch"):
-            call_agent("Customer accepts alternative", agent.resume_customer_reply, res["thread_id"],
+        card = st.container(key=f"alt_{i}")
+        c1, c2 = card.columns([3, 1], vertical_alignment="center")
+        c1.markdown(f'<span class="op-label">{tr("Suggested alternative", "البديل المقترح")}</span>'
+                    f'<p class="op-say">{esc(alternative_text(alt, names))}</p>', unsafe_allow_html=True)
+        if c2.button(tr("Customer accepts", "الزبون وافق"), key=f"accept{i}", type="primary", width="stretch"):
+            call_agent(tr("Customer accepts", "الزبون وافق"), agent.resume_customer_reply, res["thread_id"],
                        action="accept_alternative", alternative=alt)
             st.rerun()
-    reply = st.text_input("Customer reply (free text, Arabic is fine)", key="cust_reply")
-    c1, c2 = st.columns(2)
-    if c1.button("Send reply") and reply.strip():
-        call_agent("Customer reply", agent.resume_customer_reply, res["thread_id"], reply.strip())
-        st.rerun()
-    if c2.button("Customer declines"):
-        call_agent("Customer declines", agent.resume_customer_reply, res["thread_id"], action="decline")
-        st.rerun()
+    with st.container(key="replybox"):
+        reply = st.text_input(tr("Customer reply (Arabic or English)", "رد الزبون (عربي أو إنجليزي)"),
+                              key="cust_reply")
+        c1, c2 = st.columns(2)
+        if c1.button(tr("Send reply", "أرسل الرد"), type="primary", width="stretch") and reply.strip():
+            call_agent(tr("Customer reply", "رد الزبون"), agent.resume_customer_reply,
+                       res["thread_id"], reply.strip())
+            st.rerun()
+        if c2.button(tr("Customer declines", "الزبون رفض"), width="stretch"):
+            call_agent(tr("Customer declines", "الزبون رفض"), agent.resume_customer_reply,
+                       res["thread_id"], action="decline")
+            st.rerun()
 
 
 def render_execution(res: dict) -> None:
@@ -259,46 +280,50 @@ def render_execution(res: dict) -> None:
     outcome = res.get("outcome")
     if cr:
         status = cr.get("status")
-        icon, title, colour = {
-            "committed": ("✓", "Order confirmed", "#4B5A3C"),
-            "pending": ("…", "Confirmed, follow-up still pending", "#A86A00"),
-            "duplicate": ("=", "Already committed", "#2D5F9A"),
-        }.get(status, ("✕", "Not committed", "#B3263E"))
-        stamp(icon, title, f"Commit status: {status}. {cr.get('message', '')}", colour)
+        icon, heading, colour = {
+            "committed": ("✓", tr("Order confirmed", "تم تأكيد الطلب"), "#4B5A3C"),
+            "pending": ("…", tr("Confirmed, follow-up still pending", "تأكد، وباقي خطوات"), "#A86A00"),
+            "duplicate": ("=", tr("Already committed", "مؤكد من قبل"), "#2D5F9A"),
+        }.get(status, ("✕", tr("Not committed", "لم يتأكد"), "#B3263E"))
+        stamp(icon, heading, tr(f"Commit status: {status}. {cr.get('message', '')}",
+                                f"رقم الطلب {cr.get('order_id') or '-'}"), colour)
         c1, c2, c3 = st.columns(3)
-        c1.metric("Order", cr.get("order_id") or "-", border=True)
-        c2.metric("Plan version", cr.get("plan_version") or "-", border=True)
-        c3.metric("Courier task", cr.get("courier_task_id")
-                  or ("-" if res.get("proposed_plan") else "pickup"), border=True)
+        c1.metric(tr("Order", "الطلب"), cr.get("order_id") or "-", border=True)
+        c2.metric(tr("Plan version", "نسخة الخطة"), cr.get("plan_version") or "-", border=True)
+        c3.metric(tr("Courier task", "مهمة التوصيل"), cr.get("courier_task_id")
+                  or ("-" if res.get("proposed_plan") else tr("pickup", "استلام")), border=True)
         pdf = cr.get("pdf_path")
         if pdf and Path(pdf).exists():
-            st.download_button("📄 Download confirmation PDF", Path(pdf).read_bytes(),
+            st.download_button(tr("📄 Download confirmation PDF", "📄 نزّل تأكيد PDF"), Path(pdf).read_bytes(),
                                file_name=Path(pdf).name, mime="application/pdf", type="primary")
-            st.caption(f"Saved on disk: {pdf}")
+            st.caption(tr("Saved on disk: ", "محفوظ على الجهاز: ") + f"outputs/{Path(pdf).name}")
         elif pdf:
-            st.write(f"PDF path: {pdf} (not found on disk)")
+            st.write(tr("PDF not found on disk: ", "ملف PDF غير موجود: ") + str(pdf))
         if status == "pending":
-            st.warning("Some follow-up work (PDF / courier task) is still queued in the outbox. "
-                       "It is retried without duplicates; the order is not shown as done until it finishes.")
+            st.warning(tr("Some follow-up work (PDF / courier task) is still queued. It is retried without "
+                          "duplicates; the order is not shown as done until it finishes.",
+                          "لسا في خطوات بالانتظار (PDF أو مهمة التوصيل). بتنعاد بدون تكرار."))
     else:
-        msg = {"no_commit": "Nothing was committed (no reservation, no PDF, no courier task).",
-               "rejected": "The owner rejected the plan. Nothing was committed.",
-               "escalated": "No safe plan exists. Escalated to the owner; nothing was committed.",
-               "error": "The agent stopped with an error. Nothing was committed."}.get(
-            outcome, f"Finished with outcome: {outcome}")
-        stamp("✕", "Nothing was committed", msg, "#B3263E")
+        msg = {
+            "no_commit": tr("No reservation, no PDF, no courier task.", "لا حجز ولا PDF ولا مهمة توصيل."),
+            "rejected": tr("The owner rejected the plan.", "صاحب المطبخ رفض الخطة."),
+            "escalated": tr("No safe plan exists. Sent to the owner.", "ما في خطة آمنة. تحوّل لصاحب المطبخ."),
+            "error": tr("The agent stopped with an error.", "الوكيل توقف بسبب خطأ."),
+        }.get(outcome, str(outcome))
+        stamp("✕", tr("Nothing was committed", "ما تأكد أي إشي"), msg, "#B3263E")
     if res.get("error_message"):
         st.error(res["error_message"])
     if res.get("reason_codes"):
-        st.markdown(reason_badges(res["reason_codes"]))
+        notice(tr("Why", "السبب"), "", [reason_label(c) for c in res["reason_codes"]])
 
 
 def render_audit(order_id: str | None) -> None:
     if not order_id:
         return
     events = list_events(get_conn(), order_id)
-    st.dataframe([{"id": e["audit_id"], "time": e.get("ts"), "actor": e.get("actor"),
-                   "action": e.get("action"), "details": str(e.get("details"))[:200]} for e in events],
+    st.dataframe([{tr("id", "الرقم"): e["audit_id"], tr("time", "الوقت"): e.get("ts"),
+                   tr("actor", "المنفّذ"): e.get("actor"), tr("action", "الحدث"): e.get("action"),
+                   tr("details", "التفاصيل"): str(e.get("details"))[:200]} for e in events],
                  hide_index=True, width="stretch")
 
 
@@ -306,48 +331,55 @@ def render_audit(order_id: str | None) -> None:
 
 st.session_state.setdefault("result", None)
 st.session_state.setdefault("error", None)
-st.session_state.setdefault("history", [])
 st.session_state.setdefault("thread_id", None)
+
+lang = "ar" if is_ar() else "en"
+with st.container(horizontal=True, horizontal_alignment="left" if lang == "ar" else "right"):
+    picked = st.segmented_control("Language", ["en", "ar"], default=lang, label_visibility="collapsed",
+                                  format_func={"en": "English", "ar": "العربية"}.get, key="lang_pick")
+if picked and picked != lang:
+    st.query_params["lang"] = picked
+    st.rerun()
 
 header()
 
 if not Path(db_path()).exists():
-    st.error("Database not found. Run `python -m db.reset` first (run.ps1 / run.sh do this for you).")
+    st.error(tr("Database not found. Run `python -m db.reset` first.", "قاعدة البيانات غير موجودة. شغّل `python -m db.reset`."))
     st.stop()
 
 agent, agent_error = get_agent()
 api_ok, api_msg = courier_health()
 
 with st.sidebar:
-    st.header("System check")
-    status_dot("Gemini is ready" if agent else "Gemini is not configured", bool(agent))
-    status_dot("Courier API is up" if api_ok else f"Courier API: {api_msg}", api_ok)
-    st.header("Demo controls")
-    st.caption("Simulate courier events in the sandbox.")
-    if st.button("Load Kunafa → Zarqa courier quotes"):
+    st.header(tr("System check", "فحص النظام"))
+    status_dot(tr("Gemini is ready", "Gemini جاهز") if agent else tr("Gemini is not configured", "Gemini غير معدّ"), bool(agent))
+    status_dot(tr("Courier API is up", "خدمة التوصيل شغالة") if api_ok else f"Courier API: {api_msg}", api_ok)
+    st.header(tr("Demo controls", "أدوات العرض"))
+    st.caption(tr("Simulate courier events in the sandbox.", "جرّب أحداث التوصيل في بيئة التجربة."))
+    if st.button(tr("Load Kunafa → Zarqa courier quotes", "حمّل أسعار توصيل الكنافة للزرقا")):
         courier_event({"event": "reset"})
         courier_event({"event": "courier_quotes", "area": "zarqa", "quotes": ZARQA_SCENARIO})
-    courier = st.selectbox("Courier", ["Courier A", "Courier B", "Courier C", "Courier D"])
-    if st.button("Expire its quote", width="stretch"):
+    courier = st.selectbox(tr("Courier", "شركة التوصيل"), ["Courier A", "Courier B", "Courier C", "Courier D"])
+    if st.button(tr("Expire its quote", "أنهِ صلاحية عرضها"), width="stretch"):
         courier_event({"event": "quote_expires", "courier": courier})
-    if st.button("Make unavailable", width="stretch"):
+    if st.button(tr("Make unavailable", "اجعلها غير متاحة"), width="stretch"):
         courier_event({"event": "courier_unavailable", "courier": courier})
-    if st.button("Reset sandbox events"):
+    if st.button(tr("Reset sandbox events", "صفّر الأحداث")):
         courier_event({"event": "reset"})
-    st.header("Session")
-    if st.button("New order"):
-        st.session_state.update(result=None, error=None, history=[], thread_id=None)
+    st.header(tr("Session", "الجلسة"))
+    if st.button(tr("New order", "طلب جديد")):
+        st.session_state.update(result=None, error=None, thread_id=None)
         st.query_params.clear()
+        st.query_params["lang"] = lang
         st.rerun()
-    for label, outcome in st.session_state.history:
-        st.caption(f"{label} → {outcome}")
 
 if agent_error:
-    st.error(f"The agent cannot start: {agent_error}\n\nCopy `.env.example` to `.env`, set "
-             "GOOGLE_API_KEY, then restart the app.")
+    st.error(tr("The agent cannot start: ", "الوكيل ما بقدر يشتغل: ") + agent_error + "\n\n"
+             + tr("Copy `.env.example` to `.env`, set GOOGLE_API_KEY, then restart the app.",
+                  "انسخ `.env.example` إلى `.env` وحط GOOGLE_API_KEY وأعد التشغيل."))
 if not api_ok:
-    st.warning("The courier API is not reachable. Delivery orders will fail safely (nothing is committed); "
-               "start it with `uvicorn courier_api.main:app --port 8001` or use run.ps1 / run.sh.")
+    st.warning(tr("The courier API is not reachable. Delivery orders fail safely; start it with run.ps1 / run.sh.",
+                  "خدمة التوصيل لا ترد. طلبات التوصيل بتفشل بأمان؛ شغّلها بـ run.ps1 أو run.sh."))
 
 # After a refresh or restart, reload the paused thread named in the URL.
 saved_thread = st.query_params.get("thread")
@@ -359,21 +391,23 @@ res = st.session_state.result
 progress(res)
 
 if res is None:
-    st.subheader("New customer request")
+    title(tr("New customer request", "طلب زبون جديد"))
     render_menu()
-    choice = st.pills("Try an example", list(EXAMPLES)) or ""
+    choice = st.pills(tr("Try an example", "جرّب مثال"), list(EXAMPLES),
+                      format_func=lambda k: tr(k, EXAMPLE_LABELS_AR.get(k, k))) or ""
     default = EXAMPLES.get(choice, "")
-    text = st.text_area("Customer message (Jordanian Arabic or English)", value=default, height=130,
-                        key=f"msg_{choice}", placeholder="اكتب رسالة الزبون هون…")
+    text = st.text_area(tr("Customer message (Jordanian Arabic or English)", "رسالة الزبون (عربي أو إنجليزي)"), value=default, height=130,
+                        key=f"msg_{choice}", placeholder=tr("Type the customer's message here…", "اكتب رسالة الزبون هون…"))
     if choice.startswith("Kunafa"):
-        st.caption("Tip: click 'Load Kunafa → Zarqa courier quotes' in the sidebar first.")
-    if st.button("Send to agent", type="primary", disabled=agent is None, width="stretch"):
+        st.caption(tr("Tip: click 'Load Kunafa → Zarqa courier quotes' in the sidebar first.",
+                      "نصيحة: اكبس أولاً 'حمّل أسعار توصيل الكنافة للزرقا' من الشريط الجانبي."))
+    if st.button(tr("Send to agent", "أرسل للوكيل"), type="primary", disabled=agent is None, width="stretch"):
         if not text.strip():
-            st.warning("Please type a request first.")
+            st.warning(tr("Please type a request first.", "اكتب الطلب أولاً."))
         else:
             st.session_state.thread_id = f"ui-{uuid.uuid4().hex[:8]}"
             st.query_params["thread"] = st.session_state.thread_id
-            call_agent("New request", agent.start_order, text.strip(), thread_id=st.session_state.thread_id)
+            call_agent(tr("New request", "طلب جديد"), agent.start_order, text.strip(), thread_id=st.session_state.thread_id)
             st.rerun()
 else:
     if st.session_state.error:
@@ -389,7 +423,7 @@ else:
     else:
         render_execution(res)
     st.write("")
-    steps_tab, audit_tab = st.tabs(["What the agent did", "Audit log (SQLite)"])
+    steps_tab, audit_tab = st.tabs([tr("What the agent did", "شو عمل الوكيل"), tr("Audit log (SQLite)", "سجل التدقيق")])
     with steps_tab:
         render_steps(res.get("agent_steps") or [])
     with audit_tab:

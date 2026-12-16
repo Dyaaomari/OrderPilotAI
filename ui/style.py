@@ -7,14 +7,13 @@ the model or the database goes through `esc` first.
 from __future__ import annotations
 
 import base64
-from datetime import datetime
 from functools import lru_cache
 from html import escape
 from pathlib import Path
 
 import streamlit as st
 
-from contracts.timefmt import clock_ar, clock_en
+from ui.i18n import is_ar, tr, when
 
 FONT_DIR = Path(__file__).parent / "fonts"
 LATIN = "U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212"
@@ -92,7 +91,7 @@ html, body, [data-testid="stApp"], button, input, textarea, h1, h2, h3, h4, p, l
 
 .op-steps {display: flex; margin: 1.3rem 0 1.6rem;}
 .op-step {flex: 1; position: relative; text-align: center; color: #6F6A58; font-size: .9rem;}
-.op-step::before {content: ""; position: absolute; top: 1rem; left: -50%; width: 100%; height: 3px; background: #D3C1AA;}
+.op-step::before {content: ""; position: absolute; top: 1rem; inset-inline-start: -50%; width: 100%; height: 3px; background: #D3C1AA;}
 .op-step:first-child::before {display: none;}
 .op-step i {position: relative; z-index: 1; display: grid; place-items: center; width: 2.1rem; height: 2.1rem;
   margin: 0 auto .35rem; border-radius: 50%; background: #F7F2EB; border: 2px solid #D3C1AA; font-style: normal; font-weight: 600;}
@@ -110,11 +109,11 @@ html, body, [data-testid="stApp"], button, input, textarea, h1, h2, h3, h4, p, l
 .op-msg small {display: block; color: #6F6A58; font-size: .8rem;}
 .op-msg p {margin: .1rem 0 0; font-size: 1.15rem; line-height: 1.8; unicode-bidi: plaintext; text-align: start;}
 
-.op-summary {direction: rtl; background: #F7F2EB; border: 1px solid #D3C1AA; border-radius: 1.1rem; overflow: hidden; margin-bottom: 1rem;}
+.op-summary {background: #F7F2EB; border: 1px solid #D3C1AA; border-radius: 1.1rem; overflow: hidden; margin-bottom: 1rem;}
 .op-summary header {display: flex; justify-content: space-between; align-items: center; gap: 1rem; background: #4B5A3C;
   color: #F7F2EB; padding: .75rem 1.3rem; font-weight: 600;}
 .op-summary header span {background: #FF8F3A; color: #2A2F22; border-radius: 2rem; padding: .1rem .8rem; font-size: .8rem;}
-.op-summary .grid {display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));}
+.op-summary .grid {display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));}
 .op-summary .grid div {padding: .8rem 1.3rem; color: #6F6A58; font-size: .85rem;}
 .op-summary .grid b {display: block; color: #2A2F22; font-size: 1.1rem; font-weight: 600;}
 
@@ -137,9 +136,9 @@ html, body, [data-testid="stApp"], button, input, textarea, h1, h2, h3, h4, p, l
 
 .op-card {background: #F7F2EB; border-radius: 1rem; padding: 1.2rem 1.5rem; border: 1px solid #D3C1AA; margin-bottom: 1rem;}
 .op-line {list-style: none; margin: 0; padding: 0;}
-.op-line li {position: relative; margin: 0; padding: 0 0 1rem 1.6rem; display: flex; justify-content: space-between; gap: 1rem;}
-.op-line li::before {content: ""; position: absolute; left: 0; top: .4rem; width: .75rem; height: .75rem; border-radius: 50%; background: #4B5A3C;}
-.op-line li::after {content: ""; position: absolute; left: .32rem; top: 1.2rem; bottom: -.3rem; width: 2px; background: #D3C1AA;}
+.op-line li {position: relative; margin: 0; padding: 0; padding-block-end: 1rem; padding-inline-start: 1.6rem; display: flex; justify-content: space-between; gap: 1rem;}
+.op-line li::before {content: ""; position: absolute; inset-inline-start: 0; top: .4rem; width: .75rem; height: .75rem; border-radius: 50%; background: #4B5A3C;}
+.op-line li::after {content: ""; position: absolute; inset-inline-start: .32rem; top: 1.2rem; bottom: -.3rem; width: 2px; background: #D3C1AA;}
 .op-line li:last-child {padding-bottom: 0;} .op-line li:last-child::after {display: none;}
 .op-line li.ask::before {background: #FF8F3A;}
 .op-line li.bad::before {background: #B3263E;}
@@ -158,6 +157,23 @@ html, body, [data-testid="stApp"], button, input, textarea, h1, h2, h3, h4, p, l
 @keyframes stamp {from {transform: rotate(-9deg) scale(1.8); opacity: 0;}}
 @media (prefers-reduced-motion: reduce) {.op-stamp i {animation: none;}}
 
+.op-title {display: flex; align-items: center; gap: .7rem; margin: .4rem 0 .2rem; font-size: 1.5rem; font-weight: 600;}
+.op-title::before {content: ""; width: .45rem; align-self: stretch; border-radius: 1rem; background: #FF8F3A;}
+.op-sub {color: #6F6A58; margin: 0 0 .9rem;}
+.op-notice {background: #FF8F3A1F; border: 1px solid #FF8F3A80; border-radius: 1.1rem; padding: 1.1rem 1.4rem; margin-bottom: 1rem;}
+.op-notice b {display: block; font-size: 1.3rem; font-weight: 600; margin-bottom: .2rem;}
+.op-tags {display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem;}
+.op-tags span {background: #FF8F3A; color: #2A2F22; border-radius: 2rem; padding: .15rem .8rem; font-size: .8rem; font-weight: 600;}
+.op-label {color: #6F6A58; font-size: .8rem;}
+.op-say {font-size: 1.1rem; line-height: 1.8; unicode-bidi: plaintext; text-align: start; margin: .2rem 0 0;}
+[class*="st-key-alt"] {background: #F7F2EB; border: 1px solid #D3C1AA; border-inline-start: 6px solid #FF8F3A; border-radius: 1.1rem; padding: 1rem 1.3rem;}
+.st-key-replybox {background: #F7F2EB; border: 1px solid #D3C1AA; border-radius: 1.1rem; padding: 1.1rem 1.3rem;}
+.st-key-replybox input, .st-key-replybox [data-baseweb="input"] {background: #fff;}
+.op-card, .op-msg, .op-summary {box-shadow: 0 8px 20px #4B5A3C14;}
+[data-baseweb="tab-highlight"] {background-color: #FF8F3A !important;}
+
+[data-testid="stMetricValue"] {font-size: 1.6rem;}
+
 .op-status {display: flex; align-items: center; gap: .6rem; padding: .25rem 0;}
 .op-status i {width: .65rem; height: .65rem; border-radius: 50%; background: #6FE09A; box-shadow: 0 0 0 4px #6FE09A2E;}
 .op-status.off i {background: #FF7B7B; box-shadow: 0 0 0 4px #FF7B7B2E;}
@@ -170,7 +186,8 @@ textarea {font-size: 1.05rem !important; line-height: 1.8 !important;}
 @media (max-width: 800px) {.op-scene {display: none;} .op-hero {padding: 1.6rem;} .op-hero .name {font-size: 2rem;} .op-step {font-size: .72rem;}}
 """
 
-STEPS = ["Request", "Checks & customer", "Owner approval", "Execution"]
+STEPS = [("Request", "الطلب"), ("Checks & customer", "الفحص والزبون"),
+         ("Owner approval", "موافقة صاحب المطبخ"), ("Execution", "التنفيذ")]
 
 
 def esc(value) -> str:
@@ -196,17 +213,30 @@ def _stylesheet() -> str:
     return f"<style>{faces}{CSS.replace('__TILE__', TILE)}</style>"
 
 
+RTL_CSS = """<style>
+[data-testid="stMain"], [data-testid="stSidebarContent"] {direction: rtl;}
+[data-testid="stAppViewContainer"] > div:has([data-testid="stSidebar"]), [data-testid="stAppViewContainer"] {flex-direction: row-reverse;}
+[data-testid="stMain"] p, [data-testid="stMain"] h1, [data-testid="stMain"] h2, [data-testid="stMain"] h3 {text-align: start;}
+.op-hero .name {direction: ltr; text-align: end;}
+</style>"""
+
+
 def header() -> None:
     html(_stylesheet())
+    if is_ar():
+        html(RTL_CSS)
+    chips = (tr("Stock and kitchen time", "المخزون ووقت المطبخ"), tr("Courier quotes", "أسعار التوصيل"),
+             tr("Your approval", "موافقتك"), tr("PDF confirmation", "تأكيد PDF"))
+    lead = tr("The order agent for Jordanian home kitchens.", "وكيل الطلبات للمطابخ البيتية الأردنية.")
+    sub = tr("It checks every order before you promise it, and reserves nothing until you approve. "
+             "All data is synthetic.",
+             "بيتأكد من كل طلب قبل ما توعد فيه، وما بيحجز إشي إلا بعد موافقتك. كل البيانات تجريبية.")
     html(
         '<div class="op-hero"><div>'
         f'<div class="op-brand"><img src="{LOGO}" alt="">'
         '<div class="name">OrderPilot <span>AI</span></div></div>'
-        '<div class="lead">The order agent for Jordanian home kitchens.</div>'
-        '<div class="sub">It checks every order before you promise it, and reserves nothing '
-        "until you approve. All data is synthetic.</div>"
-        '<div class="op-chips"><b>Stock and kitchen time</b><b>Courier quotes</b>'
-        "<b>Your approval</b><b>PDF confirmation</b></div></div>"
+        f'<div class="lead">{lead}</div><div class="sub">{sub}</div>'
+        f'<div class="op-chips">{"".join(f"<b>{c}</b>" for c in chips)}</div></div>'
         f'<img class="op-scene" src="{SCENE}" alt=""></div>'
     )
 
@@ -223,7 +253,8 @@ def current_step(result: dict | None) -> int:
 def progress(result: dict | None) -> None:
     now = current_step(result)
     cells = ""
-    for i, label in enumerate(STEPS):
+    for i, (en, ar) in enumerate(STEPS):
+        label = tr(en, ar)
         state = "done" if i < now else "now" if i == now else ""
         cells += f'<div class="op-step {state}"><i>{"✓" if i < now else i + 1}</i>{label}</div>'
     html(f'<div class="op-steps">{cells}</div>')
@@ -235,25 +266,10 @@ def status_dot(label: str, ok: bool) -> None:
 
 def customer_message(text: str) -> None:
     html(
-        '<div class="op-msg"><i>💬</i><div><small>رسالة الزبون · Customer message</small>'
+        '<div class="op-msg"><i>💬</i><div>'
+        f'<small>{tr("Customer message", "رسالة الزبون")}</small>'
         f'<p dir="auto">{esc(" ".join(str(text).split()))}</p></div></div>'
     )
-
-
-def _when(value) -> str:
-    try:
-        when = datetime.fromisoformat(str(value))
-        return f"{when:%a %d %b} · {clock_en(when)}"
-    except ValueError:
-        return "-"
-
-
-def _when_ar(value) -> str:
-    try:
-        when = datetime.fromisoformat(str(value))
-    except ValueError:
-        return "-"
-    return f"{when:%d/%m} {clock_ar(when)}"
 
 
 def ticket(plan: dict, names: dict[str, str]) -> str:
@@ -265,20 +281,20 @@ def ticket(plan: dict, names: dict[str, str]) -> str:
         for i in plan.get("items", [])
     )
     lines = [
-        ("Food", cost.get("revenue", 0)),
-        ("Ingredients", -cost.get("ingredients", 0)),
-        ("Packaging", -cost.get("packaging", 0)),
-        ("Labor", -cost.get("labor", 0)),
-        ("Delivery paid by kitchen", -cost.get("delivery_merchant_paid", 0)),
+        (tr("Food", "الأكل"), cost.get("revenue", 0)),
+        (tr("Ingredients", "المكونات"), -cost.get("ingredients", 0)),
+        (tr("Packaging", "التغليف"), -cost.get("packaging", 0)),
+        (tr("Labor", "الأيدي العاملة"), -cost.get("labor", 0)),
+        (tr("Delivery paid by kitchen", "توصيل على المطبخ"), -cost.get("delivery_merchant_paid", 0)),
     ]
     rows = "".join(
-        f'<div class="op-row muted"><span>{label}</span><span>{value or 0.0:.2f}</span></div>'
+        f'<div class="op-row muted"><span>{label}</span><span dir="ltr">{value or 0.0:.2f}</span></div>'
         for label, value in lines
     )
     return (
-        f'<div class="op-ticket"><h4>Kitchen ticket</h4>{items}<div class="op-cut"></div>{rows}'
-        f'<div class="op-cut"></div><div class="op-total"><span>Customer pays</span>'
-        f'<b>{plan.get("price_jod", 0):.2f} <small>JOD</small></b></div></div>'
+        f'<div class="op-ticket"><h4>{tr("Kitchen ticket", "فاتورة المطبخ")}</h4>{items}<div class="op-cut"></div>{rows}'
+        f'<div class="op-cut"></div><div class="op-total"><span>{tr("Customer pays", "الزبون بيدفع")}</span>'
+        f'<b>{plan.get("price_jod", 0):.2f} <small>{tr("JOD", "دينار")}</small></b></div></div>'
     )
 
 
@@ -286,43 +302,54 @@ def journey(plan: dict, requested: str | None, area_name: str | None) -> str:
     """Kitchen-to-customer timeline, ending next to the time the customer asked for."""
     slot = plan.get("slot") or {}
     quote = plan.get("quote")
-    stops = [("", "Food ready", "Kitchen slot " + str(slot.get("slot_id", "")), slot.get("ready_at"))]
+    stops = [("", tr("Food ready", "الأكل جاهز"), tr("Kitchen slot ", "فترة المطبخ ") + str(slot.get("slot_id", "")), slot.get("ready_at"))]
     if quote:
-        courier = f'{quote["courier"]} · {quote["fee_jod"]:.2f} JOD'
-        stops.append(("", "Courier picks up", courier, quote.get("pickup_at")))
-        stops.append(("", "Arrives in " + (area_name or "area"), "Quote valid until "
-                      + _when(quote.get("expires_at")), quote.get("eta")))
+        courier = f'{quote["courier"]} · {quote["fee_jod"]:.2f} {tr("JOD", "دينار")}'
+        stops.append(("", tr("Courier picks up", "التوصيل بيستلم"), courier, quote.get("pickup_at")))
+        stops.append(("", tr("Arrives in ", "بيوصل إلى ") + (area_name or "-"), tr("Quote valid until ", "العرض صالح لحد ")
+                      + when(quote.get("expires_at")), quote.get("eta")))
     else:
-        stops.append(("", "Customer collects", "From the kitchen", slot.get("ready_at")))
+        stops.append(("", tr("Customer collects", "الزبون بيستلم"), tr("From the kitchen", "من المطبخ"), slot.get("ready_at")))
     if requested:
-        stops.append(("ask", "Customer asked for", "Deadline", requested))
+        stops.append(("ask", tr("Customer asked for", "موعد الزبون"), tr("Deadline", "آخر وقت"), requested))
     items = "".join(
         f'<li class="{kind}"><span>{esc(title)}<small>{esc(note)}</small></span>'
-        f"<time>{_when(when)}</time></li>"
-        for kind, title, note, when in stops
+        f"<time>{when(at)}</time></li>"
+        for kind, title, note, at in stops
     )
     return f'<div class="op-card"><ul class="op-line">{items}</ul></div>'
 
 
-def summary_ar(plan: dict, area_name_ar: str | None) -> str:
-    """The plan in Arabic, as the owner would read it back to the customer."""
+def summary(plan: dict, area_name: str | None) -> str:
+    """The plan as the owner would read it back to the customer."""
     quote = plan.get("quote")
-    ready = (plan.get("slot") or {}).get("ready_at")
-    cells = [("جاهز بالمطبخ", _when_ar(ready))]
+    jod = tr("JOD", "دينار")
+    cells = [(tr("Ready in the kitchen", "جاهز بالمطبخ"), when((plan.get("slot") or {}).get("ready_at")))]
     if quote:
         cells += [
-            ("التوصيل", f'{quote["courier"]} · {area_name_ar or "-"}'),
-            ("الوصول المتوقع", _when_ar(quote.get("eta"))),
-            ("رسوم التوصيل", f'{quote["fee_jod"]:.2f} دينار'),
+            (tr("Delivery", "التوصيل"), f'{quote["courier"]} · {area_name or "-"}'),
+            (tr("Expected arrival", "الوصول المتوقع"), when(quote.get("eta"))),
+            (tr("Delivery fee", "رسوم التوصيل"), f'{quote["fee_jod"]:.2f} {jod}'),
         ]
     else:
-        cells.append(("الاستلام", "من المطبخ، بدون رسوم"))
-    cells.append(("الإجمالي للزبون", f'{plan.get("price_jod", 0):.2f} دينار'))
+        cells.append((tr("Pickup", "الاستلام"), tr("From the kitchen, free", "من المطبخ، بدون رسوم")))
+    cells.append((tr("Customer total", "الإجمالي للزبون"), f'{plan.get("price_jod", 0):.2f} {jod}'))
     body = "".join(f"<div>{label}<b><bdi>{esc(value)}</bdi></b></div>" for label, value in cells)
     return (
-        f'<div class="op-summary"><header>ملخص الطلب <bdi>{esc(plan.get("order_id", ""))}</bdi>'
-        f'<span>نسخة {esc(plan.get("version", ""))}</span></header><div class="grid">{body}</div></div>'
+        f'<div class="op-summary"><header>{tr("Order summary", "ملخص الطلب")} '
+        f'<bdi>{esc(plan.get("order_id", ""))}</bdi>'
+        f'<span>{tr("version", "نسخة")} {esc(plan.get("version", ""))}</span></header>'
+        f'<div class="grid">{body}</div></div>'
     )
+
+
+def title(text: str, detail: str = "") -> None:
+    html(f'<div class="op-title">{esc(text)}</div><p class="op-sub">{esc(detail)}</p>')
+
+
+def notice(heading: str, detail: str, tags: list[str]) -> None:
+    chips = "".join(f"<span>{esc(t)}</span>" for t in tags)
+    html(f'<div class="op-notice"><b>{esc(heading)}</b>{esc(detail)}<div class="op-tags">{chips}</div></div>')
 
 
 def menu_table(products: list[dict], arabic: bool, units_en: dict[str, str]) -> str:
@@ -348,8 +375,8 @@ def menu_table(products: list[dict], arabic: bool, units_en: dict[str, str]) -> 
 
 def stats(cost: dict) -> str:
     return (
-        f'<div class="op-stats"><div>Kitchen keeps<b>{cost.get("contribution", 0):.2f} JOD</b></div>'
-        f'<div>Margin<b>{100 * cost.get("margin", 0):.1f}%</b></div></div>'
+        f'<div class="op-stats"><div>{tr("Kitchen keeps", "ربح المطبخ")}<b>{cost.get("contribution", 0):.2f} {tr("JOD", "دينار")}</b></div>'
+        f'<div>{tr("Margin", "الهامش")}<b>{100 * cost.get("margin", 0):.1f}%</b></div></div>'
     )
 
 

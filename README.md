@@ -99,7 +99,8 @@ the key is missing, the app shows how to fix it instead of crashing.
 | Example | What it shows |
 |---|---|
 | Normal pickup: `بدي صينية مقلوبة باذنجان بعد بكرا الساعة 2 الظهر، رح اجي آخذها من المطبخ` | normal order, no courier needed, approve → commit |
-| Mansaf x2: `بدي 2 منسف بكرا الساعة 1 الظهر، بمر آخذهم من المطبخ` | stock shortage (jameed in stock covers 1 only) → reduced quantity offered to the customer |
+| Mansaf pickup: `بدي منسف واحد بكرا الساعة 4 العصر، بمر آخذه من المطبخ` | a large order that still fits stock and kitchen time |
+| Type: `بدي 2 منسف بكرا الساعة 1 الظهر، بمر آخذهم من المطبخ` | stock shortage (jameed in stock covers 1 only) → reduced quantity offered to the customer |
 | Missing area: `بدي علبة ورق عنب بكرا الساعة 5 توصيل` | the agent asks for the area instead of guessing |
 | Odd input: `شو الأخبار؟` | no order found → asks for clarification, no crash |
 | Any plan → **Reject** | owner rejection: nothing reserved, no PDF, no courier task |
@@ -126,7 +127,7 @@ TECHNICAL.md.
 |---|---|---|
 | 1 | Normal order succeeds | Normal pickup example → Approve |
 | 2 | Stale quote → re-plan | Kunafa to Zarqa, steps 1–5 above (expire the quote before approving) |
-| 3 | Stock shortage | Mansaf x2 example → the customer accepts the reduced quantity → Approve |
+| 3 | Stock shortage | Type the 2-mansaf message above → the customer accepts the reduced quantity → Approve |
 | 4 | Pickup alternative | Kunafa to Zarqa → the customer accepts pickup |
 | 5 | Owner rejection | Any example → Reject |
 | 6 | Approved, verified commit | After any Approve: commit status, PDF download and the audit log on the execution screen |
