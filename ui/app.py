@@ -36,11 +36,13 @@ from ui.style import (  # noqa: E402
     header,
     html,
     journey,
+    menu_table,
     progress,
     stamp,
     stats,
     status_dot,
     steps_timeline,
+    summary_ar,
     ticket,
 )
 
@@ -142,14 +144,12 @@ def render_menu() -> None:
     """The products the agent can take orders for, read from the database."""
     products = repo.list_products(get_conn())
     with st.expander(f"الأصناف المتوفرة · Available items ({len(products)})"):
-        st.caption("The agent only takes orders for these items. "
-                   "الوكيل بيستقبل طلبات هاي الأصناف فقط.")
-        st.dataframe(
-            [{"الصنف": p["name_ar"], "Item": p["name_en"],
-              "الوحدة": p["unit_ar"], "Unit": UNITS_EN.get(p["unit_ar"], ""),
-              "السعر · Price (JOD)": f"{p['price_jod']:.2f}"} for p in products],
-            hide_index=True, width="stretch",
-        )
+        arabic = st.segmented_control(
+            "Menu language", ["العربية", "English"], default="العربية", label_visibility="collapsed"
+        ) != "English"
+        st.caption("الوكيل بيستقبل طلبات هاي الأصناف فقط." if arabic
+                   else "The agent only takes orders for these items.")
+        html(menu_table(products, arabic, UNITS_EN))
 
 
 def render_steps(steps: list[dict]) -> None:
@@ -172,8 +172,7 @@ def render_plan(plan: dict, state: dict) -> None:
         if rc:
             stock = "shortage" if rc.get("shortages") else "available"
             st.caption(f"Ingredients {stock}. Preparation takes {rc.get('prep_minutes')} minutes.")
-    if plan.get("explanation_ar"):
-        st.info(plan["explanation_ar"])
+    html(summary_ar(plan, AREAS.get(plan.get("area") or "", {}).get("name_ar")))
     if plan.get("reason_codes"):
         st.markdown(reason_badges(plan["reason_codes"]))
     alts = plan.get("alternatives") or []

@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Any
 
 from contracts.constants import AREAS, KITCHEN_AREA
+from contracts.timefmt import clock_ar
 from db import repository as repo
 
 
@@ -137,8 +138,11 @@ def build_clarification_message(missing_fields: list[str], unknown_product: bool
 
 
 def _short_time(value: str | None) -> str:
-    """`2026-12-17T16:00:00` -> `17/12 16:00` for customer-facing text."""
-    return datetime.fromisoformat(value).strftime("%d/%m %H:%M") if value else "-"
+    """`2026-12-17T16:00:00` -> `17/12 4:00 م` for customer-facing text."""
+    if not value:
+        return "-"
+    when = datetime.fromisoformat(value)
+    return f"{when:%d/%m} {clock_ar(when)}"
 
 
 def format_plan_summary_ar(plan_dict: dict[str, Any]) -> str:

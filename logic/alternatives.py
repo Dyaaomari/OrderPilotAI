@@ -32,6 +32,7 @@ from contracts.models import (
     ValidationResult,
     money,
 )
+from contracts.timefmt import clock_ar
 from db import repository as repo
 from logic.pricing import calculate_cost
 from logic.ranking import rank_quotes
@@ -155,7 +156,7 @@ def _suggest_other_couriers(
             continue
         seen_couriers.add(quote.courier)
         eta_naive = _naive(quote.eta)
-        eta_str = eta_naive.strftime("%H:%M") if eta_naive else "-"
+        eta_str = clock_ar(eta_naive) if eta_naive else "-"
         results.append(
             Alternative(
                 kind="other_courier",
@@ -243,7 +244,7 @@ def _suggest_other_slots(
             Alternative(
                 kind="other_slot",
                 description_ar=(
-                    f"تجهيز الطلب في فترة مطبخ بديلة (جاهز الساعة {ready_at.strftime('%H:%M')} "
+                    f"تجهيز الطلب في فترة مطبخ بديلة (جاهز الساعة {clock_ar(ready_at)} "
                     f"بتاريخ {ready_at.strftime('%Y-%m-%d')})"
                 ),
                 changes={
@@ -349,7 +350,7 @@ def _suggest_pickup(
             kind="pickup",
             description_ar=(
                 f"الاستلام المباشر من المطبخ بدون رسوم توصيل "
-                f"(جاهز الساعة {ready_at.strftime('%H:%M')})"
+                f"(جاهز الساعة {clock_ar(ready_at)})"
             ),
             changes={
                 "fulfillment": "pickup",

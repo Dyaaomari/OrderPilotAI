@@ -14,6 +14,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from contracts.timefmt import clock_ar, clock_en
+
 FONT_DIR = Path(__file__).parent / "fonts"
 LATIN = "U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212"
 ARABIC = "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF"
@@ -100,9 +102,25 @@ html, body, [data-testid="stApp"], button, input, textarea, h1, h2, h3, h4, p, l
 .op-step.now {color: #2A2F22; font-weight: 600;}
 .op-step.now i {background: #FF8F3A; border-color: #FF8F3A; color: #2A2F22; box-shadow: 0 0 0 6px #FF8F3A40;}
 
-.op-msg {direction: rtl; unicode-bidi: plaintext; background: #F7F2EB; border-radius: 1.2rem 1.2rem .2rem 1.2rem;
-  padding: .85rem 1.2rem; max-width: 34rem; margin: 0 0 1.2rem auto; font-size: 1.05rem; line-height: 1.8;}
-.op-msg small {display: block; color: #5E6B4C; font-size: .75rem;}
+.op-msg {display: flex; gap: .9rem; align-items: flex-start; background: #F7F2EB; border: 1px solid #D3C1AA;
+  border-radius: 1.1rem; padding: 1rem 1.3rem; margin: 0 0 1.3rem;}
+.op-msg i {flex: none; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: #4B5A3C; display: grid;
+  place-items: center; font-style: normal; font-size: 1.2rem;}
+.op-msg div {flex: 1; min-width: 0;}
+.op-msg small {display: block; color: #6F6A58; font-size: .8rem;}
+.op-msg p {margin: .1rem 0 0; font-size: 1.15rem; line-height: 1.8; unicode-bidi: plaintext; text-align: start;}
+
+.op-summary {direction: rtl; background: #F7F2EB; border: 1px solid #D3C1AA; border-radius: 1.1rem; overflow: hidden; margin-bottom: 1rem;}
+.op-summary header {display: flex; justify-content: space-between; align-items: center; gap: 1rem; background: #4B5A3C;
+  color: #F7F2EB; padding: .75rem 1.3rem; font-weight: 600;}
+.op-summary header span {background: #FF8F3A; color: #2A2F22; border-radius: 2rem; padding: .1rem .8rem; font-size: .8rem;}
+.op-summary .grid {display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));}
+.op-summary .grid div {padding: .8rem 1.3rem; color: #6F6A58; font-size: .85rem;}
+.op-summary .grid b {display: block; color: #2A2F22; font-size: 1.1rem; font-weight: 600;}
+
+.op-menu {width: 100%; border-collapse: collapse; margin-bottom: .6rem;}
+.op-menu th {text-align: start; font-weight: 600; color: #F7F2EB; background: #4B5A3C; padding: .5rem .9rem; border: 0;}
+.op-menu td {text-align: start; padding: .45rem .9rem; border: 0; border-bottom: 1px solid #D3C1AA; background: #F7F2EB;}
 
 .op-ticket {background: #F7F2EB; border-radius: 1rem 1rem 0 0; padding: 1.3rem 1.5rem 1.6rem; position: relative;
   border-top: 8px solid #FF8F3A; filter: drop-shadow(0 10px 18px #4B5A3C26); margin-bottom: 1.4rem;}
@@ -216,14 +234,26 @@ def status_dot(label: str, ok: bool) -> None:
 
 
 def customer_message(text: str) -> None:
-    html(f'<div class="op-msg"><small>رسالة الزبون</small>{esc(" ".join(str(text).split()))}</div>')
+    html(
+        '<div class="op-msg"><i>💬</i><div><small>رسالة الزبون · Customer message</small>'
+        f'<p dir="auto">{esc(" ".join(str(text).split()))}</p></div></div>'
+    )
 
 
 def _when(value) -> str:
     try:
-        return datetime.fromisoformat(str(value)).strftime("%a %d %b · %H:%M")
+        when = datetime.fromisoformat(str(value))
+        return f"{when:%a %d %b} · {clock_en(when)}"
     except ValueError:
         return "-"
+
+
+def _when_ar(value) -> str:
+    try:
+        when = datetime.fromisoformat(str(value))
+    except ValueError:
+        return "-"
+    return f"{when:%d/%m} {clock_ar(when)}"
 
 
 def ticket(plan: dict, names: dict[str, str]) -> str:
@@ -272,6 +302,48 @@ def journey(plan: dict, requested: str | None, area_name: str | None) -> str:
         for kind, title, note, when in stops
     )
     return f'<div class="op-card"><ul class="op-line">{items}</ul></div>'
+
+
+def summary_ar(plan: dict, area_name_ar: str | None) -> str:
+    """The plan in Arabic, as the owner would read it back to the customer."""
+    quote = plan.get("quote")
+    ready = (plan.get("slot") or {}).get("ready_at")
+    cells = [("جاهز بالمطبخ", _when_ar(ready))]
+    if quote:
+        cells += [
+            ("التوصيل", f'{quote["courier"]} · {area_name_ar or "-"}'),
+            ("الوصول المتوقع", _when_ar(quote.get("eta"))),
+            ("رسوم التوصيل", f'{quote["fee_jod"]:.2f} دينار'),
+        ]
+    else:
+        cells.append(("الاستلام", "من المطبخ، بدون رسوم"))
+    cells.append(("الإجمالي للزبون", f'{plan.get("price_jod", 0):.2f} دينار'))
+    body = "".join(f"<div>{label}<b><bdi>{esc(value)}</bdi></b></div>" for label, value in cells)
+    return (
+        f'<div class="op-summary"><header>ملخص الطلب <bdi>{esc(plan.get("order_id", ""))}</bdi>'
+        f'<span>نسخة {esc(plan.get("version", ""))}</span></header><div class="grid">{body}</div></div>'
+    )
+
+
+def menu_table(products: list[dict], arabic: bool, units_en: dict[str, str]) -> str:
+    """The product list in one language."""
+    heads = ("الصنف", "الوحدة", "السعر (دينار)") if arabic else ("Item", "Unit", "Price (JOD)")
+    rows = "".join(
+        "<tr>" + "".join(
+            f"<td><bdi>{esc(value)}</bdi></td>"
+            for value in (
+                p["name_ar"] if arabic else p["name_en"],
+                p["unit_ar"] if arabic else units_en.get(p["unit_ar"], p["unit_ar"]),
+                f"{p['price_jod']:.2f}",
+            )
+        ) + "</tr>"
+        for p in products
+    )
+    head = "".join(f"<th>{h}</th>" for h in heads)
+    return (
+        f'<table class="op-menu" dir="{"rtl" if arabic else "ltr"}">'
+        f"<thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>"
+    )
 
 
 def stats(cost: dict) -> str:
