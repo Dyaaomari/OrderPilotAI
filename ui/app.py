@@ -241,7 +241,7 @@ def render_execution(res: dict) -> None:
     if cr:
         status = cr.get("status")
         icon, title, colour = {
-            "committed": ("✓", "Order confirmed", "#0F5C48"),
+            "committed": ("✓", "Order confirmed", "#4B5A3C"),
             "pending": ("…", "Confirmed, follow-up still pending", "#A86A00"),
             "duplicate": ("=", "Already committed", "#2D5F9A"),
         }.get(status, ("✕", "Not committed", "#B3263E"))

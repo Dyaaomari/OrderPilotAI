@@ -1,19 +1,19 @@
 [theme]
 base = "light"
-primaryColor = "#0F5C48"
-backgroundColor = "#F4F7F3"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#14261F"
-borderColor = "#D5E0D8"
+primaryColor = "#4B5A3C"
+backgroundColor = "#E4D5C3"
+secondaryBackgroundColor = "#F7F2EB"
+textColor = "#2A2F22"
+borderColor = "#D3C1AA"
 baseRadius = "0.75rem"
 buttonRadius = "2rem"
 
 [theme.sidebar]
-backgroundColor = "#0C3429"
-secondaryBackgroundColor = "#15473A"
-textColor = "#E9F2EC"
-borderColor = "#2C6152"
-primaryColor = "#F2B134"
+backgroundColor = "#4B5A3C"
+secondaryBackgroundColor = "#5A6A49"
+textColor = "#F7F2EB"
+borderColor = "#76865F"
+primaryColor = "#FF8F3A"
 
 [client]
 toolbarMode = "minimal"
