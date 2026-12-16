@@ -28,28 +28,28 @@ def quote():
 def test_customer_pays_delivery(conn, items, quote):
     result = calculate_cost(conn, items, quote, "customer")
 
-    assert result.revenue == 24.0
-    assert result.ingredients == 16.6
-    assert result.packaging == 1.0
-    assert result.labor == 2.0
+    assert result.revenue == 17.0
+    assert result.ingredients == pytest.approx(11.062)
+    assert result.packaging == pytest.approx(0.7)
+    assert result.labor == pytest.approx(1.4)
     assert result.delivery_merchant_paid == 0.0
-    assert result.contribution == 4.4
-    assert result.margin == pytest.approx(4.4 / 24.0, abs=0.001)
+    assert result.contribution == pytest.approx(3.838)
+    assert result.margin == pytest.approx(3.838 / 17.0, abs=0.001)
 
 
 def test_merchant_pays_delivery(conn, items, quote):
     result = calculate_cost(conn, items, quote, "merchant")
 
     assert result.delivery_merchant_paid == 2.5
-    assert result.contribution == 1.9
-    assert result.margin == pytest.approx(1.9 / 24.0, abs=0.001)
+    assert result.contribution == pytest.approx(1.338)
+    assert result.margin == pytest.approx(1.338 / 17.0, abs=0.001)
 
 
 def test_pickup_without_delivery(conn, items):
     result = calculate_cost(conn, items, quote=None)
 
     assert result.delivery_merchant_paid == 0.0
-    assert result.contribution == 4.4
+    assert result.contribution == pytest.approx(3.838)
 
 
 def test_invalid_delivery_payer(conn, items):

@@ -139,7 +139,7 @@ def test_approved_delivery_commits_once_with_pdf_and_courier_task(conn):
     assert result.status == "committed", result.message
     assert Path(result.pdf_path).read_bytes()[:4] == b"%PDF"
     assert result.courier_task_id == f"T-{oid}-v1-courier_task"
-    assert reserved(conn, "I05") == 1200            # 2 trays x 600 g cheese
+    assert reserved(conn, "I05") == 800            # 2 kg x 400 g cheese
     assert used_min(conn, plan.slot.slot_id) == slot_before + 90
     assert orders.get_order(conn, oid)["status"] == OrderStatus.COMMITTED
     assert orders.get_plan(conn, oid)[1] == PlanStatus.COMMITTED
@@ -149,7 +149,7 @@ def test_approved_delivery_commits_once_with_pdf_and_courier_task(conn):
     again = execute_approved_plan(conn, oid, 1, plan.plan_hash, f"{oid}-v1",
                                   handlers={"courier_task": ok_courier}, now=NOW)
     assert again.status == "duplicate"
-    assert reserved(conn, "I05") == 1200            # nothing reserved twice
+    assert reserved(conn, "I05") == 800            # nothing reserved twice
     assert len([t for t in list_outbox(conn, oid)]) == 2
 
 
@@ -206,7 +206,7 @@ def test_courier_failure_stays_pending_then_retry_completes(conn):
 
     process_outbox(conn, {"courier_task": ok_courier}, order_id=oid)
     assert orders.get_order(conn, oid)["status"] == OrderStatus.COMMITTED
-    assert reserved(conn, "I05") == 1200
+    assert reserved(conn, "I05") == 800
 
 
 # ------------------------------------------------------------------ amendments
@@ -224,7 +224,7 @@ def test_approved_amendment_replaces_reservations(conn):
 
     result = execute_approved_plan(conn, oid, 2, plan2.plan_hash, f"{oid}-v2", now=NOW)
     assert result.status == "committed"
-    assert reserved(conn, "I05") == 600
+    assert reserved(conn, "I05") == 400
     statuses = {r["status"] for r in conn.execute("SELECT status FROM reservations WHERE plan_id IN "
                                                    "(SELECT plan_id FROM plans WHERE version = 1)")}
     assert statuses == {"superseded"}
@@ -237,7 +237,7 @@ def test_rejected_amendment_escalates_and_keeps_reservations(conn):
     orders.amend_order(conn, oid, knafeh_request(fulfillment=Fulfillment.PICKUP))
     propose_and_decide(conn, oid, Decision.REJECT, fulfillment=Fulfillment.PICKUP)
     assert orders.get_order(conn, oid)["status"] == OrderStatus.ESCALATED
-    assert reserved(conn, "I05") == 1200
+    assert reserved(conn, "I05") == 800
 
 
 def test_release_needs_owner_note(conn):

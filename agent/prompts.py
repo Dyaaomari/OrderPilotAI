@@ -88,7 +88,8 @@ def build_intake_system_prompt(conn: sqlite3.Connection, now: datetime) -> str:
    - If no delivery/pickup time is given, add `"deadline"` to `missing_fields` and set `deadline = null`.
    - If a product is mentioned without a quantity (e.g. "بدي كنافة" without صينية/عدد), add `"qty"` to `missing_fields` and do NOT invent qty=1.
    - If the customer asks for an item not in the catalog (e.g. pizza, sushi, shawarma, burger, kabsa), add `"product"` to `missing_fields`, leave `items = []`, and do NOT substitute a catalog item.
-6. Never invent prices, stock availability, or courier quotes.
+6. Knafeh (P01, P02) is sold by the whole kilo: `كيلو` = 1, `كيلوين` = 2, `3 كيلو` = 3. If the customer asks for a tray (`صينية`/`صدر`) or a fraction (`نص كيلو`, `ربع كيلو`, `كيلو ونص`) of knafeh, add `"qty"` to `missing_fields`; never convert or round it.
+7. Never invent prices, stock availability, or courier quotes.
 """
 
 
@@ -123,7 +124,7 @@ def build_clarification_message(missing_fields: list[str], unknown_product: bool
     if "items" in missing_fields:
         prompts.append("الأصناف المطلوبة")
     if "qty" in missing_fields:
-        prompts.append("الكمية المطلوبة من كل صنف")
+        prompts.append("الكمية المطلوبة من كل صنف بوحدة البيع الظاهرة بقائمة الأصناف (الكنافة بالكيلو الكامل)")
     if "area" in missing_fields:
         prompts.append("منطقة التوصيل (أو إذا بتفضل الاستلام من المطبخ)")
     if "deadline" in missing_fields:

@@ -50,13 +50,13 @@ INGREDIENTS: list[tuple[str, str, str, str, float]] = [
 
 # product_id -> details. recipe maps ingredient_id -> quantity per one unit.
 PRODUCTS: dict[str, dict] = {
-    "P01": {"name_ar": "كنافة نابلسية خشنة", "name_en": "Coarse Nabulsi knafeh", "unit_ar": "صينية",
-            "price": 12.0, "packaging": 0.5, "labor": 1.0, "prep": 45, "food_type": "hot",
-            "recipe": {"I06": 500, "I05": 600, "I03": 200, "I02": 300, "I07": 30, "I12": 10},
+    "P01": {"name_ar": "كنافة نابلسية خشنة", "name_en": "Coarse Nabulsi knafeh", "unit_ar": "كيلو",
+            "price": 8.5, "packaging": 0.35, "labor": 0.7, "prep": 45, "food_type": "hot",
+            "recipe": {"I06": 333, "I05": 400, "I03": 133, "I02": 200, "I07": 20, "I12": 7},
             "aliases": ["كنافة", "كنافه", "كنافة خشنة", "knafeh", "kunafa", "knafe"]},
-    "P02": {"name_ar": "كنافة ناعمة", "name_en": "Fine knafeh", "unit_ar": "صينية",
-            "price": 12.0, "packaging": 0.5, "labor": 1.0, "prep": 45, "food_type": "hot",
-            "recipe": {"I06": 450, "I05": 600, "I04": 200, "I02": 300, "I07": 30},
+    "P02": {"name_ar": "كنافة ناعمة", "name_en": "Fine knafeh", "unit_ar": "كيلو",
+            "price": 8.5, "packaging": 0.35, "labor": 0.7, "prep": 45, "food_type": "hot",
+            "recipe": {"I06": 300, "I05": 400, "I04": 133, "I02": 200, "I07": 20},
             "aliases": ["كنافة ناعمة", "كنافه ناعمه", "knafeh na3meh"]},
     "P03": {"name_ar": "معمول بالتمر", "name_en": "Date maamoul", "unit_ar": "علبة 1 كغ",
             "price": 8.0, "packaging": 0.4, "labor": 0.8, "prep": 60, "food_type": "ambient",

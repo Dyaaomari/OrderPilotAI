@@ -142,9 +142,9 @@ def test_unknown_product(conn):
 
 def test_cost_inputs_add_up(conn):
     costs = repo.order_cost_inputs(conn, [OrderItem(product_id="P01", qty=2)])
-    assert costs["revenue"] == 24.0
-    assert costs["packaging"] == 1.0 and costs["labor"] == 2.0
-    assert costs["ingredients"] == pytest.approx(2 * 8.3, abs=0.001)
+    assert costs["revenue"] == 17.0
+    assert costs["packaging"] == pytest.approx(0.7) and costs["labor"] == pytest.approx(1.4)
+    assert costs["ingredients"] == pytest.approx(11.062, abs=0.001)
     assert costs["revenue"] > costs["ingredients"] + costs["packaging"] + costs["labor"]
 
 

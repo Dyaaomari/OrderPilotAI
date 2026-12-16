@@ -71,7 +71,7 @@ def test_pricing_customer_paid_delivery_does_not_reduce_contribution(conn):
         delivery_paid_by="merchant"
     )
 
-    assert customer.revenue == 24.0
+    assert customer.revenue == 17.0
     assert customer.delivery_merchant_paid == 0
     assert merchant.delivery_merchant_paid == 2.0
 
