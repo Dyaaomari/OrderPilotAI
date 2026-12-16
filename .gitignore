@@ -11,6 +11,8 @@ venv/
 # generated at runtime
 data/*.db
 data/*.db-journal
+data/*.db-wal
+data/*.db-shm
 outputs/*
 !outputs/.gitkeep
 
