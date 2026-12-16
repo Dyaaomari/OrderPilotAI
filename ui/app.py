@@ -30,7 +30,18 @@ from contracts.models import ApprovalDecision  # noqa: E402
 from db.audit import list_events  # noqa: E402
 from db.connection import checkpoint_path, db_path  # noqa: E402
 from ui.examples import EXAMPLES, ZARQA_SCENARIO  # noqa: E402
-from ui.style import header, progress  # noqa: E402
+from ui.style import (  # noqa: E402
+    customer_message,
+    header,
+    html,
+    journey,
+    progress,
+    stamp,
+    stats,
+    status_dot,
+    steps_timeline,
+    ticket,
+)
 
 load_dotenv(ROOT / ".env", override=True)  # a key saved after the first run must win over the empty one
 
@@ -117,75 +128,31 @@ def product_names() -> dict[str, str]:
     return {r["product_id"]: f"{r['name_ar']} ({r['name_en']})" for r in rows}
 
 
-def fmt_dt(value) -> str:
-    if not value:
-        return "-"
-    try:
-        return datetime.fromisoformat(str(value)).strftime("%a %d %b %H:%M")
-    except ValueError:
-        return str(value)
-
-
 def reason_badges(codes: list) -> str:
     return " ".join(f":orange-badge[{str(c).replace('_', ' ').capitalize()}]" for c in codes)
 
 
 def render_steps(steps: list[dict]) -> None:
-    st.subheader("Agent steps (tools called)")
     if not steps:
         st.caption("No steps yet.")
         return
-    rows = [{"#": i + 1, "ok": "✅" if s.get("ok", True) else "❌", "node": s.get("node"),
-             "action": s.get("action"), "why": s.get("rationale", ""), "result": s.get("summary", "")}
-            for i, s in enumerate(steps)]
-    st.dataframe(rows, hide_index=True, width="stretch")
+    steps_timeline(steps)
 
 
 def render_plan(plan: dict, state: dict) -> None:
-    names = product_names()
-    c1, c2, c3 = st.columns(3)
-    with c1.container(border=True, height="stretch"):
-        st.markdown("**🍽️ Items**")
-        for it in plan.get("items", []):
-            st.write(f"- {it['qty']} × {names.get(it['product_id'], it['product_id'])}")
-        st.markdown(f"**Fulfillment:** {plan.get('fulfillment')}"
-                    + (f" → {AREAS.get(plan.get('area') or '', {}).get('name_en', plan.get('area'))}"
-                       if plan.get("area") else ""))
-    with c2.container(border=True, height="stretch"):
-        slot = plan.get("slot") or {}
-        st.markdown("**👩‍🍳 Kitchen slot**")
-        st.write(f"{fmt_dt(slot.get('start'))} – {fmt_dt(slot.get('end'))}")
-        st.write(f"Ready at {fmt_dt(slot.get('ready_at'))} · free {slot.get('free_min')} min")
+    area = AREAS.get(plan.get("area") or "", {}).get("name_en")
+    requested = (state.get("order_request") or {}).get("deadline")
+    left, right = st.columns([5, 6], gap="large")
+    with left:
+        html(ticket(plan, product_names()))
+    with right:
+        html(journey(plan, requested, area))
+        html(stats(plan.get("cost") or {}))
         rc = state.get("resource_check") or {}
         if rc:
-            st.write(f"Stock check: {'OK' if not rc.get('shortages') else 'SHORTAGE'} · "
-                     f"prep {rc.get('prep_minutes')} min")
-    with c3.container(border=True, height="stretch"):
-        q = plan.get("quote")
-        st.markdown("**🛵 Courier**")
-        if q:
-            st.write(f"{q['courier']} · {q['fee_jod']:.2f} JOD (paid by {plan.get('delivery_paid_by')})")
-            st.write(f"Pickup {fmt_dt(q.get('pickup_at'))} · arrives {fmt_dt(q.get('eta'))}")
-            st.write(f"Quote {q['quote_id']} expires {fmt_dt(q.get('expires_at'))}")
-        else:
-            st.write("Pickup from the kitchen (no courier)")
-        win = plan.get("delivery_window")
-        if win:
-            st.write(f"Delivery window: {fmt_dt(win[0])} – {fmt_dt(win[1])}")
-
-    cost = plan.get("cost") or {}
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Customer price", f"{plan.get('price_jod', 0):.2f} JOD")
-    m2.metric("Contribution", f"{cost.get('contribution', 0):.2f} JOD")
-    m3.metric("Margin", f"{100 * cost.get('margin', 0):.1f}%")
-    st.markdown("**Cost breakdown (JOD)**")
-    labels = {"revenue": "Revenue", "ingredients": "Ingredients", "packaging": "Packaging",
-              "labor": "Labor", "delivery_merchant_paid": "Delivery (kitchen)",
-              "contribution": "Contribution"}
-    st.dataframe([{name: f"{cost.get(key, 0):.2f}" for key, name in labels.items()}],
-                 hide_index=True, width="stretch")
+            stock = "shortage" if rc.get("shortages") else "available"
+            st.caption(f"Ingredients {stock}. Preparation takes {rc.get('prep_minutes')} minutes.")
     if plan.get("explanation_ar"):
-        st.markdown("**Explanation**")
         st.info(plan["explanation_ar"])
     if plan.get("reason_codes"):
         st.markdown(reason_badges(plan["reason_codes"]))
@@ -199,7 +166,7 @@ def render_plan(plan: dict, state: dict) -> None:
 def render_approval(agent, res: dict) -> None:
     gate = res["interrupt"]
     plan = gate.get("plan") or res.get("proposed_plan") or {}
-    st.header(f"Owner approval · {gate['order_id']} · plan v{gate['plan_version']}")
+    st.subheader(f"Your approval: order {gate['order_id']}, plan v{gate['plan_version']}")
     st.caption(f"plan_hash {gate['plan_hash'][:16]}… — the commit only accepts this exact version and hash.")
     render_plan(plan, res.get("state") or {})
 
@@ -248,9 +215,11 @@ def render_customer(agent, res: dict) -> None:
     if gate.get("reason_codes"):
         st.markdown(reason_badges(gate["reason_codes"]))
     for i, alt in enumerate(gate.get("alternatives") or []):
-        c1, c2 = st.columns([4, 1])
-        c1.write(f"**{alt.get('kind')}** — {alt.get('description_ar')}")
-        if c2.button("Customer accepts", key=f"alt{i}"):
+        card = st.container(border=True)
+        c1, c2 = card.columns([4, 1], vertical_alignment="center")
+        c1.markdown(f"**{str(alt.get('kind')).replace('_', ' ').capitalize()}**")
+        c1.write(alt.get("description_ar"))
+        if c2.button("Customer accepts", key=f"alt{i}", type="primary", width="stretch"):
             call_agent("Customer accepts alternative", agent.resume_customer_reply, res["thread_id"],
                        action="accept_alternative", alternative=alt)
             st.rerun()
@@ -269,19 +238,23 @@ def render_execution(res: dict) -> None:
     if hasattr(cr, "model_dump"):
         cr = cr.model_dump(mode="json")
     outcome = res.get("outcome")
-    st.header("Execution status")
     if cr:
         status = cr.get("status")
-        colour = {"committed": "success", "pending": "warning", "duplicate": "info"}.get(status, "error")
-        getattr(st, colour)(f"Commit status: **{status}** — {cr.get('message', '')}")
+        icon, title, colour = {
+            "committed": ("✓", "Order confirmed", "#0F5C48"),
+            "pending": ("…", "Confirmed, follow-up still pending", "#A86A00"),
+            "duplicate": ("=", "Already committed", "#2D5F9A"),
+        }.get(status, ("✕", "Not committed", "#B3263E"))
+        stamp(icon, title, f"Commit status: {status}. {cr.get('message', '')}", colour)
         c1, c2, c3 = st.columns(3)
-        c1.metric("Order", cr.get("order_id") or "-")
-        c2.metric("Plan version", cr.get("plan_version") or "-")
-        c3.metric("Courier task", cr.get("courier_task_id") or ("-" if res.get("proposed_plan") else "pickup"))
+        c1.metric("Order", cr.get("order_id") or "-", border=True)
+        c2.metric("Plan version", cr.get("plan_version") or "-", border=True)
+        c3.metric("Courier task", cr.get("courier_task_id")
+                  or ("-" if res.get("proposed_plan") else "pickup"), border=True)
         pdf = cr.get("pdf_path")
         if pdf and Path(pdf).exists():
             st.download_button("📄 Download confirmation PDF", Path(pdf).read_bytes(),
-                               file_name=Path(pdf).name, mime="application/pdf")
+                               file_name=Path(pdf).name, mime="application/pdf", type="primary")
             st.caption(f"Saved on disk: {pdf}")
         elif pdf:
             st.write(f"PDF path: {pdf} (not found on disk)")
@@ -294,7 +267,7 @@ def render_execution(res: dict) -> None:
                "escalated": "No safe plan exists. Escalated to the owner; nothing was committed.",
                "error": "The agent stopped with an error. Nothing was committed."}.get(
             outcome, f"Finished with outcome: {outcome}")
-        st.info(msg)
+        stamp("✕", "Nothing was committed", msg, "#B3263E")
     if res.get("error_message"):
         st.error(res["error_message"])
     if res.get("reason_codes"):
@@ -304,7 +277,6 @@ def render_execution(res: dict) -> None:
 def render_audit(order_id: str | None) -> None:
     if not order_id:
         return
-    st.subheader(f"Audit log (SQLite) · {order_id}")
     events = list_events(get_conn(), order_id)
     st.dataframe([{"id": e["audit_id"], "time": e.get("ts"), "actor": e.get("actor"),
                    "action": e.get("action"), "details": str(e.get("details"))[:200]} for e in events],
@@ -329,8 +301,8 @@ api_ok, api_msg = courier_health()
 
 with st.sidebar:
     st.header("System check")
-    (st.success if agent else st.error)("Gemini: ready" if agent else "Gemini: not configured")
-    (st.success if api_ok else st.error)(f"Courier API {courier_url()}: {'up' if api_ok else api_msg}")
+    status_dot("Gemini is ready" if agent else "Gemini is not configured", bool(agent))
+    status_dot("Courier API is up" if api_ok else f"Courier API: {api_msg}", api_ok)
     st.header("Demo controls")
     st.caption("Simulate courier events in the sandbox.")
     if st.button("Load Kunafa → Zarqa courier quotes"):
@@ -368,14 +340,14 @@ res = st.session_state.result
 progress(res)
 
 if res is None:
-    st.header("New customer request")
-    choice = st.radio("Examples (one click fills the box)", ["(type your own)"] + list(EXAMPLES), horizontal=False)
+    st.subheader("New customer request")
+    choice = st.pills("Try an example", list(EXAMPLES)) or ""
     default = EXAMPLES.get(choice, "")
-    text = st.text_area("Customer message (Jordanian Arabic or English)", value=default, height=100,
-                        key=f"msg_{choice}")
+    text = st.text_area("Customer message (Jordanian Arabic or English)", value=default, height=130,
+                        key=f"msg_{choice}", placeholder="اكتب رسالة الزبون هون…")
     if choice.startswith("Kunafa"):
         st.caption("Tip: click 'Load Kunafa → Zarqa courier quotes' in the sidebar first.")
-    if st.button("Send to agent", type="primary", disabled=agent is None):
+    if st.button("Send to agent", type="primary", disabled=agent is None, width="stretch"):
         if not text.strip():
             st.warning("Please type a request first.")
         else:
@@ -387,14 +359,21 @@ else:
     if st.session_state.error:
         st.error(st.session_state.error)
     gate = res.get("interrupt") or {}
+    message = (res.get("state") or {}).get("raw_text")
+    if message:
+        customer_message(message)
     if res.get("interrupted") and gate.get("gate") == "owner_approval":
         render_approval(agent, res)
     elif res.get("interrupted") and gate.get("gate") == "customer":
         render_customer(agent, res)
     else:
         render_execution(res)
-    render_steps(res.get("agent_steps") or [])
-    render_audit(res.get("order_id") or gate.get("order_id"))
+    st.write("")
+    steps_tab, audit_tab = st.tabs(["What the agent did", "Audit log (SQLite)"])
+    with steps_tab:
+        render_steps(res.get("agent_steps") or [])
+    with audit_tab:
+        render_audit(res.get("order_id") or gate.get("order_id"))
 
 if st.session_state.error and res is None:
     st.error(st.session_state.error)
