@@ -41,6 +41,7 @@ from ui.i18n import (  # noqa: E402
     reason_label,
     tr,
 )
+from ui.panels import photo_gallery, render_pending, render_stock
 from ui.style import (  # noqa: E402
     customer_message,
     header,
@@ -148,6 +149,9 @@ def render_menu() -> None:
     with st.expander(f"{tr('Available items', 'الأصناف المتوفرة')} ({len(products)})"):
         st.caption(tr("The agent only takes orders for these items.",
                       "الوكيل بيستقبل طلبات هاي الأصناف فقط."))
+        gallery = photo_gallery(products)
+        if gallery:
+            html(gallery)
         html(menu_table(products, is_ar(), UNITS_EN))
 
 
@@ -198,7 +202,7 @@ def render_approval(agent, res: dict) -> None:
     decision_base = {"order_id": gate["order_id"], "plan_version": gate["plan_version"],
                      "plan_hash": gate["plan_hash"]}
     note = st.text_input(tr("Note for the audit log (optional)", "ملاحظة لسجل التدقيق (اختياري)"),
-                         key="owner_note")
+                         key=f"owner_note_{res['thread_id']}")
     b1, b2, b3 = st.columns(3)
     if b1.button(tr("✅ Approve", "✅ موافقة"), type="primary", width="stretch"):
         call_agent(tr("Approve", "موافقة"), agent.resume_owner_decision, res["thread_id"],
@@ -389,10 +393,12 @@ if st.session_state.result is None and saved_thread and agent is not None:
 
 res = st.session_state.result
 progress(res)
+render_pending(agent, get_conn(), st.session_state.thread_id if res else None)
 
 if res is None:
     title(tr("New customer request", "طلب زبون جديد"))
     render_menu()
+    render_stock(get_conn())
     choice = st.pills(tr("Try an example", "جرّب مثال"), list(EXAMPLES),
                       format_func=lambda k: tr(k, EXAMPLE_LABELS_AR.get(k, k))) or ""
     default = EXAMPLES.get(choice, "")
@@ -422,6 +428,7 @@ else:
         render_customer(agent, res)
     else:
         render_execution(res)
+        render_stock(get_conn())
     st.write("")
     steps_tab, audit_tab = st.tabs([tr("What the agent did", "شو عمل الوكيل"), tr("Audit log (SQLite)", "سجل التدقيق")])
     with steps_tab:

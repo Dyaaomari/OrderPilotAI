@@ -13,7 +13,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from ui.i18n import is_ar, tr, when
+from ui.i18n import courier_label, is_ar, tr, when
 
 FONT_DIR = Path(__file__).parent / "fonts"
 LATIN = "U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212"
@@ -73,11 +73,15 @@ html, body, [data-testid="stApp"], button, input, textarea, h1, h2, h3, h4, p, l
 
 .op-hero {position: relative; overflow: hidden; border-radius: 1.8rem; padding: 2.4rem 2.6rem; color: #F7F2EB;
   background: radial-gradient(120% 140% at 85% 20%, #66774F 0%, #4B5A3C 45%, #36432A 100%);
-  display: flex; align-items: center; justify-content: space-between; gap: 2rem; box-shadow: 0 18px 40px #4B5A3C40;}
+  display: grid; direction: ltr; align-items: center; column-gap: 2rem; box-shadow: 0 18px 40px #4B5A3C40;}
+.op-hero.en {grid-template-columns: 1fr auto; grid-template-areas: "brand scene" "intro scene";}
+.op-hero.ar {grid-template-columns: auto 1fr; grid-template-areas: "brand intro" "scene intro";}
 .op-hero::after {content: ""; position: absolute; inset: 0; background: url(__TILE__); pointer-events: none;
   -webkit-mask-image: linear-gradient(100deg, transparent 35%, #000); mask-image: linear-gradient(100deg, transparent 35%, #000);}
 .op-hero > * {position: relative; z-index: 1;}
-.op-hero > div {flex: 1; min-width: 0;}
+.op-brand {grid-area: brand;} .op-intro {grid-area: intro; min-width: 0;}
+.op-hero.ar .op-intro {text-align: right;}
+.op-hero.ar .lead, .op-hero.ar .sub {margin-left: auto;}
 .op-brand {display: flex; align-items: center; gap: 1.1rem;}
 .op-brand img {width: 4.2rem; height: 4.2rem;}
 .op-hero .name {font-size: 3.1rem; font-weight: 600; line-height: 1.1; letter-spacing: -.02em;}
@@ -87,7 +91,8 @@ html, body, [data-testid="stApp"], button, input, textarea, h1, h2, h3, h4, p, l
 .op-chips {display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1.3rem;}
 .op-chips b {font-weight: 400; font-size: .8rem; padding: .3rem .7rem; border-radius: 2rem;
   background: #F7F2EB1A; border: 1px solid #F7F2EB38;}
-.op-scene {width: 20rem; max-width: 38%; flex: none;}
+.op-scene {grid-area: scene; width: 20rem; max-width: 100%;}
+.op-hero.ar .op-scene {width: 15rem;}
 
 .op-steps {display: flex; margin: 1.3rem 0 1.6rem;}
 .op-step {flex: 1; position: relative; text-align: center; color: #6F6A58; font-size: .9rem;}
@@ -113,7 +118,8 @@ html, body, [data-testid="stApp"], button, input, textarea, h1, h2, h3, h4, p, l
 .op-summary header {display: flex; justify-content: space-between; align-items: center; gap: 1rem; background: #4B5A3C;
   color: #F7F2EB; padding: .75rem 1.3rem; font-weight: 600;}
 .op-summary header span {background: #FF8F3A; color: #2A2F22; border-radius: 2rem; padding: .1rem .8rem; font-size: .8rem;}
-.op-summary .grid {display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));}
+.op-summary .grid {display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));}
+.op-summary .grid b bdi {white-space: nowrap;}
 .op-summary .grid div {padding: .8rem 1.3rem; color: #6F6A58; font-size: .85rem;}
 .op-summary .grid b {display: block; color: #2A2F22; font-size: 1.1rem; font-weight: 600;}
 
@@ -174,6 +180,24 @@ html, body, [data-testid="stApp"], button, input, textarea, h1, h2, h3, h4, p, l
 
 [data-testid="stMetricValue"] {font-size: 1.6rem;}
 
+.st-key-lang_pick [role="radiogroup"], .st-key-lang_pick [data-testid="stButtonGroup"] {direction: ltr;}
+.st-key-lang_pick button {min-width: 7.5rem; min-height: 2.9rem; border: 2px solid #4B5A3C !important; background: #F7F2EB; color: #4B5A3C;}
+.st-key-lang_pick button p {font-size: 1.1rem !important; font-weight: 600 !important;}
+.st-key-lang_pick button[data-testid$="Active"] {background: #4B5A3C !important; color: #F7F2EB !important;}
+
+.op-pending {background: #F7F2EB; border: 1px solid #D3C1AA; border-inline-start: 6px solid #FF8F3A; border-radius: .9rem; padding: .6rem 1rem; margin-bottom: .5rem;}
+.op-pending p {margin: 0; unicode-bidi: plaintext; text-align: start;}
+.op-bars {display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .7rem 1.4rem;}
+.op-bar {display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: .25rem .6rem;}
+.op-bar small {color: #6F6A58;}
+.op-bar i {grid-column: 1 / -1; display: block; height: .55rem; border-radius: 1rem; background: #FF8F3A; overflow: hidden;}
+.op-bar u {display: block; height: 100%; background: #4B5A3C;}
+.op-bar.out i {background: #B3263E;}
+.op-gallery {display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .8rem; margin-bottom: 1rem;}
+.op-gallery figure {margin: 0; background: #F7F2EB; border: 1px solid #D3C1AA; border-radius: .9rem; overflow: hidden;}
+.op-gallery img {width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block;}
+.op-gallery figcaption {display: flex; justify-content: space-between; gap: .5rem; padding: .45rem .7rem; font-size: .9rem;}
+
 .op-status {display: flex; align-items: center; gap: .6rem; padding: .25rem 0;}
 .op-status i {width: .65rem; height: .65rem; border-radius: 50%; background: #6FE09A; box-shadow: 0 0 0 4px #6FE09A2E;}
 .op-status.off i {background: #FF7B7B; box-shadow: 0 0 0 4px #FF7B7B2E;}
@@ -183,7 +207,7 @@ html, body, [data-testid="stApp"], button, input, textarea, h1, h2, h3, h4, p, l
 textarea, input, [data-testid="stAlert"] p {unicode-bidi: plaintext; text-align: start;}
 textarea {font-size: 1.05rem !important; line-height: 1.8 !important;}
 .stButton button {font-weight: 600;}
-@media (max-width: 800px) {.op-scene {display: none;} .op-hero {padding: 1.6rem;} .op-hero .name {font-size: 2rem;} .op-step {font-size: .72rem;}}
+@media (max-width: 800px) {.op-scene {display: none;} .op-hero.en, .op-hero.ar {grid-template-columns: 1fr; grid-template-areas: "brand" "intro";} .op-hero {padding: 1.6rem;} .op-hero .name {font-size: 2rem;} .op-step {font-size: .72rem;}}
 """
 
 STEPS = [("Request", "الطلب"), ("Checks & customer", "الفحص والزبون"),
@@ -217,7 +241,10 @@ RTL_CSS = """<style>
 [data-testid="stMain"], [data-testid="stSidebarContent"] {direction: rtl;}
 [data-testid="stAppViewContainer"] > div:has([data-testid="stSidebar"]), [data-testid="stAppViewContainer"] {flex-direction: row-reverse;}
 [data-testid="stMain"] p, [data-testid="stMain"] h1, [data-testid="stMain"] h2, [data-testid="stMain"] h3 {text-align: start;}
-.op-hero .name {direction: ltr; text-align: end;}
+.op-hero .name {direction: ltr;}
+.op-msg small {text-align: right;}
+.op-line li {flex-direction: column; gap: .1rem; text-align: right;}
+.op-line time {color: #4B5A3C;}
 [data-testid="stSidebarContent"] :is(h1, h2, h3, p, label), [data-testid="stSidebarContent"] [data-testid="stHeading"],
 .op-ticket h4 {text-align: right !important;}
 [data-testid="stMarkdownContainer"] *, [data-testid="stCaptionContainer"] * {
@@ -242,9 +269,10 @@ def header() -> None:
              "All data is synthetic.",
              "بيتأكد من كل طلب قبل ما توعد فيه، وما بيحجز إشي إلا بعد موافقتك. كل البيانات تجريبية.")
     html(
-        '<div class="op-hero"><div>'
+        f'<div class="op-hero {"ar" if is_ar() else "en"}">'
         f'<div class="op-brand"><img src="{LOGO}" alt="">'
         '<div class="name">OrderPilot <span>AI</span></div></div>'
+        f'<div class="op-intro" dir="{"rtl" if is_ar() else "ltr"}">'
         f'<div class="lead">{lead}</div><div class="sub">{sub}</div>'
         f'<div class="op-chips">{"".join(f"<b>{c}</b>" for c in chips)}</div></div>'
         f'<img class="op-scene" src="{SCENE}" alt=""></div>'
@@ -314,7 +342,7 @@ def journey(plan: dict, requested: str | None, area_name: str | None) -> str:
     quote = plan.get("quote")
     stops = [("", tr("Food ready", "الأكل جاهز"), tr("Kitchen slot ", "فترة المطبخ ") + str(slot.get("slot_id", "")), slot.get("ready_at"))]
     if quote:
-        courier = f'{quote["courier"]} · {quote["fee_jod"]:.2f} {tr("JOD", "دينار")}'
+        courier = f'{courier_label(quote["courier"])} · {quote["fee_jod"]:.2f} {tr("JOD", "دينار")}'
         stops.append(("", tr("Courier picks up", "التوصيل بيستلم"), courier, quote.get("pickup_at")))
         stops.append(("", tr("Arrives in ", "بيوصل إلى ") + (area_name or "-"), tr("Quote valid until ", "العرض صالح لحد ")
                       + when(quote.get("expires_at")), quote.get("eta")))
@@ -323,8 +351,8 @@ def journey(plan: dict, requested: str | None, area_name: str | None) -> str:
     if requested:
         stops.append(("ask", tr("Customer asked for", "موعد الزبون"), tr("Deadline", "آخر وقت"), requested))
     items = "".join(
-        f'<li class="{kind}"><span>{esc(title)}<small>{esc(note)}</small></span>'
-        f"<time>{when(at)}</time></li>"
+        f'<li class="{kind}"><span><bdi>{esc(title)}</bdi><small><bdi>{esc(note)}</bdi></small></span>'
+        f"<time><bdi>{when(at)}</bdi></time></li>"
         for kind, title, note, at in stops
     )
     return f'<div class="op-card"><ul class="op-line">{items}</ul></div>'
@@ -337,7 +365,7 @@ def summary(plan: dict, area_name: str | None) -> str:
     cells = [(tr("Ready in the kitchen", "جاهز بالمطبخ"), when((plan.get("slot") or {}).get("ready_at")))]
     if quote:
         cells += [
-            (tr("Delivery", "التوصيل"), f'{quote["courier"]} · {area_name or "-"}'),
+            (tr("Delivery", "التوصيل"), f'{courier_label(quote["courier"])} · {area_name or "-"}'),
             (tr("Expected arrival", "الوصول المتوقع"), when(quote.get("eta"))),
             (tr("Delivery fee", "رسوم التوصيل"), f'{quote["fee_jod"]:.2f} {jod}'),
         ]
