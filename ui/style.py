@@ -218,6 +218,16 @@ RTL_CSS = """<style>
 [data-testid="stAppViewContainer"] > div:has([data-testid="stSidebar"]), [data-testid="stAppViewContainer"] {flex-direction: row-reverse;}
 [data-testid="stMain"] p, [data-testid="stMain"] h1, [data-testid="stMain"] h2, [data-testid="stMain"] h3 {text-align: start;}
 .op-hero .name {direction: ltr; text-align: end;}
+[data-testid="stSidebarContent"] :is(h1, h2, h3, p, label), [data-testid="stSidebarContent"] [data-testid="stHeading"],
+.op-ticket h4 {text-align: right !important;}
+[data-testid="stMarkdownContainer"] *, [data-testid="stCaptionContainer"] * {
+  font-family: 'Readex', 'Segoe UI', Tahoma, sans-serif !important;}
+/* Readex ships in 400 and 600 only; small Arabic text is faint at 400. */
+[data-testid="stMain"] :is(p, li, label, small, td), [data-testid="stSidebarContent"] :is(p, label),
+.op-row, .op-summary .grid div, .op-ticket h4, .op-step, .op-stats div, .op-sub, .op-line small {font-weight: 600 !important;}
+.op-row.muted, .op-summary .grid div, .op-msg small, .op-line small, .op-sub, .op-step {color: #4F4B3D;}
+.op-step.done {color: #4B5A3C;} .op-step.now {color: #2A2F22;}
+.op-stats div {color: #F7F2EB;}
 </style>"""
 
 
