@@ -50,7 +50,7 @@ INGREDIENTS: list[tuple[str, str, str, str, float]] = [
 
 # product_id -> details. recipe maps ingredient_id -> quantity per one unit.
 PRODUCTS: dict[str, dict] = {
-    "P01": {"name_ar": "كنافة نابلسية خشنة", "name_en": "Coarse Nabulsi knafeh", "unit_ar": "كيلو",
+    "P01": {"name_ar": "كنافة خشنة", "name_en": "Coarse knafeh", "unit_ar": "كيلو",
             "price": 8.5, "packaging": 0.35, "labor": 0.7, "prep": 45, "food_type": "hot",
             "recipe": {"I06": 333, "I05": 400, "I03": 133, "I02": 200, "I07": 20, "I12": 7},
             "aliases": ["كنافة", "كنافه", "كنافة خشنة", "knafeh", "kunafa", "knafe"]},

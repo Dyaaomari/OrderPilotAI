@@ -13,6 +13,7 @@ from pathlib import Path
 
 from fpdf import FPDF
 
+from contracts.timefmt import clock_en
 from db.connection import PROJECT_ROOT
 
 OUTPUT_DIR = Path(os.environ.get("ORDERPILOT_OUTPUT_DIR", PROJECT_ROOT / "outputs"))
@@ -26,7 +27,8 @@ def _latin(text) -> str:
 def _fmt_time(iso: str | None) -> str:
     if not iso:
         return "-"
-    return datetime.fromisoformat(iso).strftime("%a %d %b %Y, %H:%M")
+    when = datetime.fromisoformat(iso)
+    return f"{when:%a %d %b %Y}, {clock_en(when)}"
 
 
 def confirmation_path(order_id: str, version: int) -> Path:
