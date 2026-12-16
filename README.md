@@ -98,7 +98,7 @@ the key is missing, the app shows how to fix it instead of crashing.
 
 | Example | What it shows |
 |---|---|
-| Normal pickup: `بدي 3 صواني مقلوبة بعد بكرا الساعة 2 الظهر، رح اجي آخذهم من المطبخ` | normal order, no courier needed, approve → commit |
+| Normal pickup: `بدي صينية مقلوبة باذنجان بعد بكرا الساعة 2 الظهر، رح اجي آخذها من المطبخ` | normal order, no courier needed, approve → commit |
 | Mansaf x2: `بدي 2 منسف بكرا الساعة 1 الظهر، بمر آخذهم من المطبخ` | stock shortage (jameed in stock covers 1 only) → reduced quantity offered to the customer |
 | Missing area: `بدي علبة ورق عنب بكرا الساعة 5 توصيل` | the agent asks for the area instead of guessing |
 | Odd input: `شو الأخبار؟` | no order found → asks for clarification, no crash |
@@ -109,6 +109,7 @@ the key is missing, the app shows how to fix it instead of crashing.
 
 ```bash
 pytest                                  # all unit and integration tests
+python -m eval.smoke_gemini             # 5 demo messages through the real Gemini model (needs the key)
 python -m eval.run_eval                 # replay the 100 held-out cases, print the PLAN.md metrics
 python -m eval.run_eval --split dev -v  # 200 dev cases, one line per case
 ```
