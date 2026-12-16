@@ -106,6 +106,15 @@ def when(value) -> str:
     return f"{dt:%a %d %b} · {clock_en(dt)}"
 
 
+def courier_label(name) -> str:
+    """"Courier A" reads badly inside an Arabic line, so the Arabic view names it in Arabic."""
+    if not is_ar():
+        return str(name)
+    letters = {"A": "أ", "B": "ب", "C": "ج", "D": "د"}
+    prefix, _, letter = str(name).partition(" ")
+    return f"شركة التوصيل {letters[letter]}" if prefix == "Courier" and letter in letters else str(name)
+
+
 def reason_label(code) -> str:
     en, ar = REASONS.get(str(code), (str(code), str(code)))
     return tr(en, ar)
