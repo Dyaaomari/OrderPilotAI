@@ -41,7 +41,7 @@ from ui.i18n import (  # noqa: E402
     reason_label,
     tr,
 )
-from ui.panels import photo_gallery, render_pending, render_stock
+from ui.panels import render_pending, render_stock
 from ui.style import (  # noqa: E402
     customer_message,
     header,
@@ -149,9 +149,6 @@ def render_menu() -> None:
     with st.expander(f"{tr('Available items', 'الأصناف المتوفرة')} ({len(products)})"):
         st.caption(tr("The agent only takes orders for these items.",
                       "الوكيل بيستقبل طلبات هاي الأصناف فقط."))
-        gallery = photo_gallery(products)
-        if gallery:
-            html(gallery)
         html(menu_table(products, is_ar(), UNITS_EN))
 
 

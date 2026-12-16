@@ -193,10 +193,6 @@ html, body, [data-testid="stApp"], button, input, textarea, h1, h2, h3, h4, p, l
 .op-bar i {grid-column: 1 / -1; display: block; height: .55rem; border-radius: 1rem; background: #FF8F3A; overflow: hidden;}
 .op-bar u {display: block; height: 100%; background: #4B5A3C;}
 .op-bar.out i {background: #B3263E;}
-.op-gallery {display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .8rem; margin-bottom: 1rem;}
-.op-gallery figure {margin: 0; background: #F7F2EB; border: 1px solid #D3C1AA; border-radius: .9rem; overflow: hidden;}
-.op-gallery img {width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block;}
-.op-gallery figcaption {display: flex; justify-content: space-between; gap: .5rem; padding: .45rem .7rem; font-size: .9rem;}
 
 .op-status {display: flex; align-items: center; gap: .6rem; padding: .25rem 0;}
 .op-status i {width: .65rem; height: .65rem; border-radius: 50%; background: #6FE09A; box-shadow: 0 0 0 4px #6FE09A2E;}

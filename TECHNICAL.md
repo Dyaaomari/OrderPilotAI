@@ -1,127 +1,83 @@
 # OrderPilot AI: Technical Description
 
+An order agent for Jordanian home kitchens. The kitchen owner uses it; it reserves and books nothing
+without the owner's approval.
+
 ## Architecture
 
 ```
-Streamlit UI (ui/app.py)  ── text in, plan / approval buttons / execution status out
-        │
-LangGraph agent (agent/graph.py, agent/nodes.py)  ── Gemini via langchain-google-genai
-   intake → planner ⇄ tools → validate_and_propose → [customer_negotiation]* → approval* →
-   revalidate → commit → [recover → planner] → close_or_escalate          (* = interrupt())
-        │                         │                               │
-SQLite (db/)              Courier sandbox (courier_api/)     Deterministic logic (logic/)
-recipes, stock, slots,    separate FastAPI process on :8001  validator, pricing (contribution
-orders, plans, approvals, /quotes, /quotes/{id}, /tasks,     and margin), ranking (fee → ETA),
-reservations, audit_log,  /admin/events (fault injection)    alternatives (reason codes)
-outbox                    reached over real HTTP (httpx)
-        │
-execution/: atomic commit (db/reservations.py) + outbox → confirmation PDF (outputs/) + courier task
+Streamlit UI (Arabic/English): message in; plan, approval buttons, status out
+LangGraph agent (agent/) with Gemini:
+  intake → planner ⇄ tools → validate → [customer]* → approval* → revalidate
+  → commit → [recover → planner] → close                       (* = interrupt)
+SQLite (db/)  |  Courier API (courier_api/, :8001, over HTTP)  |  Rules (logic/)
+execution/: atomic commit + outbox → confirmation PDF + courier task
 ```
 
-- **intake (Gemini):** turns the Jordanian-Arabic message into an `OrderRequest`. Products are grounded
-  in the catalog, and missing fields lead to a clarification question instead of a guess.
-- **planner (Gemini with tool calling):** chooses which read-only tool to call next:
-  - `lookup_catalog`
-  - `check_resources`
-  - `get_order_context`
-  - `fetch_courier_quotes` (skipped for pickup)
-- **validate_and_propose (deterministic, not the LLM):** runs `logic.evaluate`, then saves a versioned
-  plan with a `plan_hash`.
-- **Every step** is recorded in `agent_steps`, which the UI shows.
+- **Intake (LLM)** turns the message into a structured order; missing details lead to a question.
+- **Planner (LLM tool calling)** picks the next read-only tool (catalog, resources, order context,
+  courier quotes).
+- **Validation is plain Python:** stock, kitchen time, food suitability, quote validity, arrival time,
+  fee cap and minimum margin. It saves a versioned, hashed plan.
 
-## External tools and their role
+## External tools
 
-| Tool | Role | What makes it real |
-|---|---|---|
-| **SQLite** (`data/orderpilot.db`) | Source of truth for stock, recipes, kitchen capacity, orders, plan versions, approvals, reservations, outbox and an append-only audit log | Writes use `BEGIN IMMEDIATE`; triggers block updates and deletes on `audit_log`; CHECK constraints stop reserved stock or slot minutes from going over capacity |
-| **Courier API** (FastAPI, port 8001) | Quotes per area and ready time, quote refresh (expired or unavailable), courier task booking with an `Idempotency-Key` | A separate process with its own DB (`data/courier_sandbox.db`), called over HTTP by `agent/courier_client.py`; quotes are computed from fleet data, time and area, or loaded by scenario through `/admin/events` |
-| **Gemini** (`gemini-3.5-flash-lite`, configurable) | Understanding the Arabic message, deciding the order of tool calls, the customer-facing wording | Called through `langchain-google-genai`; 30 s timeout and 2 retries; a missing key or an API failure becomes a clear error, never a crash |
-| **PDF** (fpdf2, `outputs/`) | Order confirmation document | Written by the outbox after the commit; the file exists on disk and can be downloaded in the UI |
+| Tool | Role |
+|---|---|
+| SQLite | Stock, capacity, orders, approvals, reservations, outbox, append-only audit log |
+| Courier API (FastAPI, separate process) | Computed or scenario quotes, quote refresh, task booking |
+| PDF (fpdf2) | Order confirmation file written after the commit |
 
-## Why Gemini
+## Language model and why
 
-- It has native tool calling through LangChain, which the planner needs.
-- It handles Arabic, including dialect, well enough for order intake.
-- The free tier was enough for development, and `gemini-3.5-flash-lite` is cheap and fast enough for an
-  interactive loop.
-- The LLM never decides feasibility, price or commitment. Those are deterministic code. So a model
-  error can at worst produce a wrong reading, which the owner sees on the approval screen. It cannot
-  produce an unsafe commit.
+**Gemini `gemini-3.5-flash-lite`** (configurable with `GEMINI_MODEL`): it has the tool calling the
+planner needs, handles Jordanian Arabic well enough for intake, and is cheap and fast. It never
+decides feasibility, price or commitment, so a wrong reading cannot commit anything by itself.
 
 ## Human approval point (enforced in code)
 
-1. The `approval` node pauses the graph with LangGraph `interrupt()`. It shows the owner one exact plan:
-   `order_id`, `plan_version` and `plan_hash`. The hash is a sha256 over the plan's contents.
-2. The owner's Approve, Edit or Reject is recorded by `db.orders.record_decision`. That call refuses any
-   decision whose version or hash does not match the stored plan.
-3. `db.reservations.commit_plan` reserves stock and kitchen minutes only if that exact version is
-   approved and has the same hash. Before reserving, it re-checks stock and slots inside one
-   transaction.
-4. The agent re-checks the courier quote after approval. If the quote is stale or the courier is
-   unavailable, the plan is marked stale and the agent re-plans. Changed terms need the customer's
-   acceptance and a new owner approval.
-5. Duplicate protection: commits are idempotent (`{order_id}-v{version}`), and repeated customer
-   messages map to the same order through an idempotency key.
-6. The PDF and the courier task go through a durable outbox. The order stays `pending_execution` until
-   both succeed, and retries never duplicate them.
+The graph pauses with LangGraph `interrupt()`. The owner sees one exact plan (items, kitchen slot,
+courier, price, cost, margin, delivery time, alternatives, plan hash) and chooses **Approve, Edit or
+Reject**. A decision whose version or hash does not match is refused. Commit re-checks stock, slots and
+the quote, and reserves only an approved version, once. Any change marks the plan stale and needs a new
+approval. The PDF and courier task go through a durable outbox. There are no payments.
 
-No step can confirm, reserve, book a courier, change a price or cancel an order without this approval.
-There are no payments.
+## Done
 
-## Done / not done
+The full agent loop with customer and owner gates; recovery with alternatives (pickup, other slot,
+smaller quantity, revised fee); atomic commit, PDF, courier task and audit log; Arabic and English UI
+with waiting orders and stock levels; 300 labeled synthetic cases; automated tests; `run.ps1` / `run.sh`.
 
-**Done (in the code):**
-- The full agent loop with two interrupt gates: the customer gate and the owner gate.
-- Re-planning after an expired quote or an unavailable courier.
-- Alternatives that need the customer's acceptance: pickup, another slot, a reduced quantity, a revised
-  fee.
-- Atomic, idempotent commit, the outbox, the PDF and the audit log.
-- The Streamlit UI with Approve, Edit and Reject, sandbox fault-injection buttons and the audit log.
-- 300 labeled synthetic cases.
-- pytest suites for the DB, logic, courier API, agent gates and workflow.
-- `run.ps1` and `run.sh`.
-
-**Evaluation (`python -m eval.run_eval`, 100 held-out cases):**
+**Evaluation** (`python -m eval.run_eval`, 100 held-out cases):
 
 | Metric | Result | Target |
 |---|---|---|
 | Infeasible-commit prevention | 100% (29/29) | 100% |
 | Unsafe or duplicate commits | 0 | 0 |
-| Decision accuracy | 87% | ≥90% (missed) |
-| Recovery success | 71% | ≥90% (missed) |
-| Delivery cost vs. a proxy baseline | −10.9% | −10% |
+| Decision accuracy | 92% (92/100) | ≥90% |
+| Recovery success | 74.2% (23/31) | ≥90% (**missed**) |
+| Delivery cost vs. a proxy baseline | −12.3% | −10% |
 
-The unsafe/duplicate check covers replayed keys, forged hashes, and superseded or rejected versions.
-The delivery-cost baseline is the mean fee of the acceptable couriers.
+The baseline is the mean fee of the acceptable couriers, a proxy rather than a measured manual process.
 
-**Not done / limits, stated honestly:**
-- **The evaluation does not run Gemini.** Without an API key in bulk runs, `run_eval` uses an
-  "oracle intake": the labeled fields replace the LLM's parsing. A customer reply counts as accept or
-  decline from the script. So the numbers measure the deterministic core and the safety layer, not
-  the Arabic understanding. The agent graph (gates, re-planning, commit) is covered by
-  `tests/test_agent_*.py` with a scripted LLM test double. Real Gemini runs happen through the UI, one
-  order at a time.
-- **Processing time (−40%) was not measured.** There is no timed manual baseline yet. The pipeline
-  itself takes about 50 ms per case without LLM calls.
-- **Known misses behind the 87%:**
-  - Coarse knafeh (P01) has an 18.3% margin, so the 20% minimum-margin rule rejects it (LOW_MARGIN),
-    which the case labels did not expect. The demo uses fine knafeh (P02).
-  - The logic requires a food-safe courier only for hot or chilled food, but the labels require it for
-    all food.
-  - Some cases need the customer to propose a new time in free text, which needs the LLM.
-- `courier_api/quotes.py` and `courier_api/data/couriers.json` are earlier drafts. The running fleet is
-  defined in `courier_api/main.py`.
-- **Single-user, local deployment.** Paused approvals are checkpointed in SQLite and survive an app
-  restart, but `run.ps1` / `run.sh` reset all data on each start.
+## Not done, and limits
+
+- **The evaluation does not run Gemini.** It feeds each case's labeled fields in place of the model's
+  reading, so it measures the decision core and safety layer, not Arabic understanding. Agent tests
+  use a scripted model. Real Gemini is tried order by order in the UI.
+- **Recovery is below target.** All 8 failing cases are recovery cases. In 5 the customer proposes a new
+  time in free text, which the evaluation run does not apply. The other 3 (a changed quantity, a
+  courier choice, a pickup fallback) end differently from the label.
+- **Processing time (target −40%) was not measured:** there is no timed manual baseline.
+- Part of the Arabic screen is still English: the agent's step notes, audit details and the PDF.
+- Local, single-user. `run.ps1` / `run.sh` reset all data on each start.
+- All data is synthetic (see `DATA_SOURCE.md`).
 
 ## Estimated monthly cost
 
-These are assumptions:
-- 30 orders a day, so about 900 a month.
-- About 6 Gemini calls per order (intake, planning, wording), around 3k input and 300 output tokens each.
-- That is roughly 16M input and 1.6M output tokens a month.
+Assumptions: 30 orders a day (900 a month), about 6 model calls per order, about 3,000 input and 300
+output tokens per call. That is about 16M input and 1.6M output tokens a month.
 
-At `gemini-3.5-flash-lite` list prices, that is about **USD 5–10 a month**; check Google's price
-page before relying on it. A small kitchen's volume may fit inside the free tier. Hosting is USD 0:
-everything runs locally on the owner's laptop. SQLite, FastAPI and Streamlit are free. A small cloud VM,
-if wanted, would add about USD 5–10 a month.
+At USD 0.30 per 1M input and USD 2.50 per 1M output tokens (published list price, December 2026), that
+is **about USD 9 a month**. A small kitchen may fit in the free tier. Hosting is USD 0 on the owner's
+laptop; a small cloud VM would add about USD 5–10.

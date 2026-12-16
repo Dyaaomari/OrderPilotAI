@@ -1,25 +1,17 @@
-"""Owner panels: orders waiting for approval, stock levels and dish photos.
+"""Owner panels: orders waiting for approval and stock levels.
 
-Everything is read from the SQLite database, the checkpoints and ui/photos; nothing
-is written here.
+Everything is read from the SQLite database and the checkpoints; nothing is written here.
 """
 
 from __future__ import annotations
 
-import base64
 import sqlite3
-from functools import lru_cache
-from io import BytesIO
-from pathlib import Path
 
 import streamlit as st
-from PIL import Image
 
-from db import repository as repo
 from ui.i18n import is_ar, tr, when
 from ui.style import esc, html
 
-PHOTO_DIR = Path(__file__).parent / "photos"
 UNITS_AR = {"g": "غ", "ml": "مل", "piece": "حبة"}
 MAX_PENDING = 10
 
@@ -104,32 +96,3 @@ def render_stock(conn: sqlite3.Connection) -> None:
                       "الأخضر متاح، والبرتقالي محجوز لطلبات تمت الموافقة عليها."))
         html(f'<div class="op-bars">{"".join(bars)}</div>')
 
-
-@lru_cache(maxsize=64)
-def _thumbnail(path: str, modified: float) -> str:
-    with Image.open(path) as image:
-        image = image.convert("RGB")
-        image.thumbnail((420, 420))
-        out = BytesIO()
-        image.save(out, "JPEG", quality=82)
-    return "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode()
-
-
-def photo_gallery(products: list[dict] | None = None, conn: sqlite3.Connection | None = None) -> str:
-    """Cards for the products that have a photo; empty when there are none."""
-    products = products if products is not None else repo.list_products(conn)
-    cards = []
-    for p in products:
-        for suffix in ("jpg", "jpeg", "png", "webp"):
-            path = PHOTO_DIR / f"{p['product_id']}.{suffix}"
-            if not path.is_file():
-                continue
-            try:
-                source = _thumbnail(str(path), path.stat().st_mtime)
-            except OSError:  # unreadable image: leave the product in the table only
-                break
-            name = esc(p["name_ar" if is_ar() else "name_en"])
-            cards.append(f'<figure><img src="{source}" alt="{name}"><figcaption>{name}'
-                         f'<b><bdi>{p["price_jod"]:.2f} {tr("JOD", "دينار")}</bdi></b></figcaption></figure>')
-            break
-    return f'<div class="op-gallery">{"".join(cards)}</div>' if cards else ""
