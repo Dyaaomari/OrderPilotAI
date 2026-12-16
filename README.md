@@ -31,7 +31,7 @@ cp .env.example .env        # Windows: copy .env.example .env
 
 Open `.env` and set `GOOGLE_API_KEY=<your key>`. Never commit `.env`; it is in `.gitignore`.
 Optional settings in `.env`:
-- `GEMINI_MODEL`: the model to use. Default `gemini-2.5-flash`.
+- `GEMINI_MODEL`: the model to use. Default `gemini-3.5-flash-lite`.
 - `COURIER_API_URL`: the courier API address. Default `http://127.0.0.1:8001`.
 - `ORDERPILOT_DB`: the database file. Default `data/orderpilot.db`.
 
@@ -51,6 +51,10 @@ Each script does three things:
 3. Opens the Streamlit UI at http://localhost:8501.
 
 Press Ctrl+C to stop everything.
+
+Pending approvals are checkpointed in SQLite (`data/orderpilot_checkpoints.db`). To resume one after a
+restart, start the courier API and the UI by hand (skip `db.reset`, which clears everything) and reopen
+the same browser URL (`?thread=...`).
 
 To run the same steps by hand, use three terminals:
 

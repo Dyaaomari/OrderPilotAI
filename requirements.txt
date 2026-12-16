@@ -1,18 +1,19 @@
 # Python 3.12. Each member adds the packages their module needs, in their section.
 
 # shared / backend (member 2)
-pydantic>=2.7,<3
-pytest>=8
-fpdf2>=2.8,<3
+pydantic==2.14.4
+pytest==9.2.0
+fpdf2==2.9.0
 
 # agent (member 1)
-langgraph>=0.3
-langchain-core>=0.3
-langchain-google-genai>=2.0
-python-dotenv>=1.0
-httpx>=0.27
+langgraph==1.3.3
+langgraph-checkpoint-sqlite==3.2.0
+langchain-core==1.9.5
+langchain-google-genai==4.6.0
+python-dotenv==1.2.4
+httpx==0.29.0
 # courier sandbox (member 3)
-fastapi>=0.115,<1
-uvicorn[standard]>=0.30,<1
+fastapi==0.168.1
+uvicorn[standard]==0.57.0
 # ui (member 4)
-streamlit>=1.40,<2
+streamlit==1.68.0

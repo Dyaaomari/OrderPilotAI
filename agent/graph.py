@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
 
@@ -47,6 +49,11 @@ from agent.state import (
 from contracts.models import ApprovalDecision
 from db.outbox import process_outbox
 from execution.commit import DEFAULT_HANDLERS
+
+
+def sqlite_checkpointer(path: str | Path) -> SqliteSaver:
+    """Durable checkpointer: paused approvals survive an app restart."""
+    return SqliteSaver(sqlite3.connect(path, check_same_thread=False))
 
 
 def build_graph(checkpointer: Any | None = None):
@@ -286,6 +293,14 @@ class OrderPilotAgent:
         if self.courier_client is not None:
             handlers["courier_task"] = make_courier_handler(self.courier_client)
         return process_outbox(self.conn, handlers, order_id=order_id)
+
+    def load_turn(self, thread_id: str) -> dict[str, Any] | None:
+        """Rebuild the latest turn result of a checkpointed thread (None if unknown)."""
+        snapshot = self.graph.get_state({"configurable": {"thread_id": thread_id}})
+        if not snapshot.values:
+            return None
+        interrupts = [i for task in snapshot.tasks for i in task.interrupts]
+        return _format_turn_result(thread_id, {**snapshot.values, "__interrupt__": interrupts})
 
     def get_state(self, thread_id: str) -> dict[str, Any]:
         """Inspect the latest checkpointed state values for a thread."""

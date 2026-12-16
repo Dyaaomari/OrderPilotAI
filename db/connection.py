@@ -19,6 +19,12 @@ def db_path() -> Path:
     return Path(os.environ.get("ORDERPILOT_DB", DEFAULT_DB_PATH))
 
 
+def checkpoint_path() -> Path:
+    """LangGraph checkpoint file, kept next to the database."""
+    path = db_path()
+    return path.with_name(f"{path.stem}_checkpoints.db")
+
+
 def connect(path: str | Path | None = None) -> sqlite3.Connection:
     # isolation_level=None: no hidden transactions; writes outside `transaction()`
     # commit immediately, and `transaction()` controls BEGIN/COMMIT explicitly.

@@ -35,14 +35,14 @@ execution/: atomic commit (db/reservations.py) + outbox → confirmation PDF (ou
 |---|---|---|
 | **SQLite** (`data/orderpilot.db`) | Source of truth for stock, recipes, kitchen capacity, orders, plan versions, approvals, reservations, outbox and an append-only audit log | Writes use `BEGIN IMMEDIATE`; triggers block updates and deletes on `audit_log`; CHECK constraints stop reserved stock or slot minutes from going over capacity |
 | **Courier API** (FastAPI, port 8001) | Quotes per area and ready time, quote refresh (expired or unavailable), courier task booking with an `Idempotency-Key` | A separate process with its own DB (`data/courier_sandbox.db`), called over HTTP by `agent/courier_client.py`; quotes are computed from fleet data, time and area, or loaded by scenario through `/admin/events` |
-| **Gemini** (`gemini-2.5-flash`, configurable) | Understanding the Arabic message, deciding the order of tool calls, the customer-facing wording | Called through `langchain-google-genai`; 30 s timeout and 2 retries; a missing key or an API failure becomes a clear error, never a crash |
+| **Gemini** (`gemini-3.5-flash-lite`, configurable) | Understanding the Arabic message, deciding the order of tool calls, the customer-facing wording | Called through `langchain-google-genai`; 30 s timeout and 2 retries; a missing key or an API failure becomes a clear error, never a crash |
 | **PDF** (fpdf2, `outputs/`) | Order confirmation document | Written by the outbox after the commit; the file exists on disk and can be downloaded in the UI |
 
 ## Why Gemini
 
 - It has native tool calling through LangChain, which the planner needs.
 - It handles Arabic, including dialect, well enough for order intake.
-- The free tier was enough for development, and `gemini-2.5-flash` is cheap and fast enough for an
+- The free tier was enough for development, and `gemini-3.5-flash-lite` is cheap and fast enough for an
   interactive loop.
 - The LLM never decides feasibility, price or commitment. Those are deterministic code. So a model
   error can at worst produce a wrong reading, which the owner sees on the approval screen. It cannot
@@ -111,8 +111,8 @@ The delivery-cost baseline is the mean fee of the acceptable couriers.
   - Some cases need the customer to propose a new time in free text, which needs the LLM.
 - `courier_api/quotes.py` and `courier_api/data/couriers.json` are earlier drafts. The running fleet is
   defined in `courier_api/main.py`.
-- **Single-user, local deployment.** The LangGraph checkpointer is in memory, so a paused conversation
-  does not survive an app restart. Orders, plans and the audit log in SQLite do survive.
+- **Single-user, local deployment.** Paused approvals are checkpointed in SQLite and survive an app
+  restart, but `run.ps1` / `run.sh` reset all data on each start.
 
 ## Estimated monthly cost
 
@@ -121,7 +121,7 @@ These are assumptions:
 - About 6 Gemini calls per order (intake, planning, wording), around 3k input and 300 output tokens each.
 - That is roughly 16M input and 1.6M output tokens a month.
 
-At current `gemini-2.5-flash` list prices, that is about **USD 5–10 a month**; check Google's price
+At `gemini-3.5-flash-lite` list prices, that is about **USD 5–10 a month**; check Google's price
 page before relying on it. A small kitchen's volume may fit inside the free tier. Hosting is USD 0:
 everything runs locally on the owner's laptop. SQLite, FastAPI and Streamlit are free. A small cloud VM,
 if wanted, would add about USD 5–10 a month.

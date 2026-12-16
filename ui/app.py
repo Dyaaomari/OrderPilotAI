@@ -28,7 +28,7 @@ from dotenv import load_dotenv  # noqa: E402
 from contracts.constants import AREAS, Decision  # noqa: E402
 from contracts.models import ApprovalDecision  # noqa: E402
 from db.audit import list_events  # noqa: E402
-from db.connection import db_path  # noqa: E402
+from db.connection import checkpoint_path, db_path  # noqa: E402
 
 load_dotenv(ROOT / ".env", override=True)  # a key saved after the first run must win over the empty one
 
@@ -96,10 +96,16 @@ def courier_event(payload: dict) -> None:
 
 
 def get_agent():
-    """One agent (with its MemorySaver checkpointer) per browser session."""
+    """One agent per browser session; checkpoints are persisted in SQLite."""
     if "agent" in st.session_state:
         return st.session_state.agent, None
-    from agent import HttpCourierClient, LLMConfigError, OrderPilotAgent, create_gemini_llm
+    from agent import (
+        HttpCourierClient,
+        LLMConfigError,
+        OrderPilotAgent,
+        create_gemini_llm,
+        sqlite_checkpointer,
+    )
     from logic import evaluate
 
     try:
@@ -109,7 +115,8 @@ def get_agent():
     except Exception as exc:  # bad model name, missing package, ...
         return None, f"Gemini could not be initialised: {exc}"
     st.session_state.agent = OrderPilotAgent(conn=get_conn(), courier_client=HttpCourierClient(),
-                                             logic=evaluate, llm=llm)
+                                             logic=evaluate, llm=llm,
+                                             checkpointer=sqlite_checkpointer(checkpoint_path()))
     return st.session_state.agent, None
 
 
@@ -117,7 +124,8 @@ def call_agent(label: str, fn, *args, **kwargs) -> None:
     """Run one agent turn; never let an exception crash the page."""
     with st.spinner(f"{label} ..."):
         try:
-            result = fn(*args, **kwargs)
+            # Always pass the wall clock: a resume must not reuse the order's start time.
+            result = fn(*args, **kwargs, now=datetime.now())
         except Exception as exc:
             st.session_state.error = f"{label} failed: {type(exc).__name__}: {exc}"
             return
@@ -357,6 +365,7 @@ with st.sidebar:
     st.header("Session")
     if st.button("New order"):
         st.session_state.update(result=None, error=None, history=[], thread_id=None)
+        st.query_params.clear()
         st.rerun()
     for label, outcome in st.session_state.history:
         st.caption(f"{label} → {outcome}")
@@ -367,6 +376,12 @@ if agent_error:
 if not api_ok:
     st.warning("The courier API is not reachable. Delivery orders will fail safely (nothing is committed); "
                "start it with `uvicorn courier_api.main:app --port 8001` or use run.ps1 / run.sh.")
+
+# After a refresh or restart, reload the paused thread named in the URL.
+saved_thread = st.query_params.get("thread")
+if st.session_state.result is None and saved_thread and agent is not None:
+    st.session_state.result = agent.load_turn(saved_thread)
+    st.session_state.thread_id = saved_thread
 
 res = st.session_state.result
 
@@ -383,6 +398,7 @@ if res is None:
             st.warning("Please type a request first.")
         else:
             st.session_state.thread_id = f"ui-{uuid.uuid4().hex[:8]}"
+            st.query_params["thread"] = st.session_state.thread_id
             call_agent("New request", agent.start_order, text.strip(), thread_id=st.session_state.thread_id)
             st.rerun()
 else:
