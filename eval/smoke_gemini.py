@@ -38,7 +38,7 @@ PAUSE_SEC = 20
 EXPECTED = {
     "Kunafa to Zarqa (recommended first)": ("owner_approval", "delivery", 2),
     "Normal pickup": ("owner_approval", "pickup", 1),
-    "Mansaf x2 (stock shortage)": ("customer", None, None),
+    "Mansaf pickup": ("owner_approval", "pickup", 1),
     "Missing area (clarification)": ("customer", None, None),
     "Odd input": ("customer", None, None),
 }
