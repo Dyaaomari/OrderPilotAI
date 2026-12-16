@@ -6,7 +6,7 @@ from agent.courier_client import (
     courier_api_url,
     make_courier_handler,
 )
-from agent.graph import OrderPilotAgent, build_graph
+from agent.graph import OrderPilotAgent, build_graph, sqlite_checkpointer
 from agent.llm import (
     GeminiConfig,
     LLMConfigError,
@@ -53,4 +53,5 @@ __all__ = [
     "make_step",
     "parse_now",
     "resolve_now",
+    "sqlite_checkpointer",
 ]
