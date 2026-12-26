@@ -179,3 +179,24 @@ synthetic; it books nothing real.
 - `GET /quotes/{quote_id}`: current status of one offer.
 - `POST /tasks`: simulated courier task, with an idempotency key.
 - `POST /admin/events`: simulate events (scripted quotes, expiry, courier unavailable).
+## Voice Order Feature
+
+OrderPilot AI supports voice-based customer orders
+in Jordanian Arabic and English.
+
+### How it works
+
+1. Record the customer's voice using the microphone.
+2. Convert the recording into text using Gemini.
+3. Review and edit the generated transcription.
+4. Send the confirmed text to the existing AI agent.
+5. Continue with the normal validation and approval workflow.
+
+### Technologies
+
+- Streamlit Audio Input
+- Google Gemini API
+- Speech-to-Text
+- Python
+
+The maximum recording duration is 45 seconds.
