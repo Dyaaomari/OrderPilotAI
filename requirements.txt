@@ -17,3 +17,4 @@ fastapi==0.168.1
 uvicorn[standard]==0.57.0
 # ui (member 4)
 streamlit==1.68.0
+google-genai==3.12.0
